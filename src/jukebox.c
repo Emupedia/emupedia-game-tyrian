@@ -21,6 +21,7 @@
 #include "jukebox.h"
 
 #include "loudness.h"
+#include "mtrand.h"
 #include "nortsong.h"
 
 
@@ -29,7 +30,7 @@ JE_word currentJukeboxSong = 0; /* SYN: used to be currentsong, but that name co
 
 void JE_playNewSelection( void )
 {
-	currentSong = ( rand() % MUSIC_NUM );
+	currentSong = ( mt_rand() % MUSIC_NUM );
 	JE_playSong(currentSong);
 }
 
