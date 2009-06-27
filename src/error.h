@@ -22,22 +22,16 @@
 #include "opentyr.h"
 
 
-extern JE_word randomcount;
 extern JE_boolean dont_die;
 extern JE_char dir[500];
 extern JE_boolean errorActive;
 extern JE_boolean errorOccurred;
-extern char err_msg[];
 
 void JE_outputString( JE_char* s );
 
 void JE_DetectCFG( void );
 
-long get_stream_size( FILE *f );
-FILE *fopen_check( const char *file, const char *mode );
-
 void JE_errorHand( const char *s );
-JE_boolean JE_find( const char *s );
 void JE_resetFile( FILE **f, const char *filename );
 void JE_resetText( FILE **f, const char *filename );
 char *JE_locateFile( const char *filename );
@@ -47,7 +41,6 @@ const char *tyrian_game_folder();
 #endif /* TARGET_MACOSX */
 
 void JE_findTyrian( const char *filename );
-/* void JE_OutputString( char *s ); Obscure DOS trick (?) */
 JE_longint JE_getFileSize( const char *filename );
 
 #endif /* ERROR_H */
