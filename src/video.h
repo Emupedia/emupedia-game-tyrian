@@ -37,6 +37,8 @@ extern SDL_Surface *VGAScreen, *VGAScreenSeg;
 extern SDL_Surface *game_screen;
 extern SDL_Surface *VGAScreen2;
 
+extern SDL_Surface *tempScreenSeg; // TODO: get rid of it!
+
 void init_video( void );
 void reinit_video( void );
 void deinit_video( void );
