@@ -110,6 +110,10 @@ void delayUntilElapsed(void)
 	Sint32 diff = frameCountEnd - now;
 	if (diff >= 0)
 		SDL_Delay(((Uint32)diff + half) >> 10);
+#ifdef __EMSCRIPTEN__
+	else
+		SDL_Delay(0);  // late: the browser still gets its turn
+#endif
 }
 
 static void loadSounds(size_t soundsOffset, size_t soundsCount, const char *filename, bool trim, SDL_AudioCVT *cvt)

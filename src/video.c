@@ -50,6 +50,7 @@ static SDL_Texture *main_window_texture = NULL;
 
 static ScalerFunction scaler_function;
 
+#ifndef __EMSCRIPTEN__  /* the window, renderer and texture: the browser build has none (see #else) */
 static void init_renderer(void);
 static void deinit_renderer(void);
 static void init_texture(void);
@@ -288,6 +289,63 @@ bool init_scaler(unsigned int new_scaler)
 	return true;
 }
 
+#else  /* __EMSCRIPTEN__ */
+
+#include "web_host.h"
+
+/* The game draws into the same software surfaces; the page reads them (wasm/platform/web_host.c) and scales them itself.  The "window" is the 640x200 of the
+ * pointer the page sends. */
+void init_video(void)
+{
+	if (SDL_InitSubSystem(SDL_INIT_EVENTS) != 0)
+	{
+		logFatal("Failed to initialize SDL events: %s", SDL_GetError());
+		exit(EXIT_FAILURE);
+	}
+	SDL_EventState(SDL_TEXTINPUT, SDL_ENABLE);
+
+	VGAScreen = VGAScreenSeg = SDL_CreateRGBSurface(0, vga_width, vga_height, 8, 0, 0, 0, 0);
+	VGAScreen2 = SDL_CreateRGBSurface(0, vga_width, vga_height, 8, 0, 0, 0, 0);
+	game_screen = SDL_CreateRGBSurface(0, vga_width, vga_height, 8, 0, 0, 0, 0);
+	JE_clr256(VGAScreen);
+
+	main_window_tex_format = SDL_AllocFormat(SDL_PIXELFORMAT_RGB888);
+	last_output_rect = next_output_rect = (SDL_Rect){ 0, 0, 2 * vga_width, vga_height };
+	windowHasFocus = true;  // there is no window to gain it
+}
+
+void deinit_video(void)
+{
+	SDL_FreeFormat(main_window_tex_format);
+	main_window_tex_format = NULL;
+
+	SDL_FreeSurface(VGAScreenSeg);
+	SDL_FreeSurface(VGAScreen2);
+	SDL_FreeSurface(game_screen);
+}
+
+void reinit_fullscreen(int new_display)
+{
+	(void)new_display;  // the page has its own fullscreen button
+	fullscreen_display = -1;
+}
+
+void video_on_win_resize(void)
+{
+}
+
+void toggle_fullscreen(void)
+{
+}
+
+bool init_scaler(unsigned int new_scaler)
+{
+	scaler = new_scaler;  // remembered for the settings file; the page's scalers draw the picture
+	return true;
+}
+
+#endif /* __EMSCRIPTEN__ */
+
 bool set_scaling_mode_by_name(const char *name)
 {
 	for (int i = 0; i < ScalingMode_MAX; ++i)
@@ -312,6 +370,7 @@ void JE_showVGA(void)
 	present_screen();
 }
 
+#ifndef __EMSCRIPTEN__
 static void calc_dst_render_rect(SDL_Surface *const src_surface, SDL_Rect *const dst_rect)
 {
 	// Decides how the logical output texture (after software scaling applied) will fit
@@ -406,6 +465,17 @@ void present_screen(void)
 	// Save output rect to be used by mouse functions
 	last_output_rect = next_output_rect;
 }
+#else  /* __EMSCRIPTEN__ */
+void scale_and_render_screen(SDL_Surface *src_surface)
+{
+	wasm_stage_frame(src_surface);
+}
+
+void present_screen(void)
+{
+	wasm_present_frame();
+}
+#endif /* __EMSCRIPTEN__ */
 
 /** Maps a specified point in game screen coordinates to window coordinates. */
 void mapScreenPointToWindow(Sint32 *const inout_x, Sint32 *const inout_y)

@@ -1,0 +1,2 @@
+# the game data stays byte for byte (some of its files are text with DOS line endings)
+web/data/** -text -diff

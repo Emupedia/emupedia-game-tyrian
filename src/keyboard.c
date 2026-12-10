@@ -24,6 +24,9 @@
 #include "nortsong.h"
 #include "opentyr.h"
 #include "video.h"
+#ifdef __EMSCRIPTEN__
+#include "web_host.h"
+#endif
 
 #include "SDL.h"
 
@@ -176,6 +179,10 @@ void mouseGetRelativePosition(Sint32 *const out_x, Sint32 *const out_y)
 void handleSdlEvents(void)
 {
 	SDL_Event ev;
+
+#ifdef __EMSCRIPTEN__
+	wasm_input_pump();
+#endif
 
 	while (SDL_PollEvent(&ev))
 	{
