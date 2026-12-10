@@ -1,0 +1,4 @@
+# what the build makes
+build/
+# game files whose names the repository's own rules would ignore (newsh~.shp)
+!web/data/*

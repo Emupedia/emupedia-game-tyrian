@@ -1,0 +1,2 @@
+# the repository's rules would ignore some names of the game data (newsh~.shp)
+!data/*
