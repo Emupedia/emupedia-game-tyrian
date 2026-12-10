@@ -7,7 +7,9 @@
  */
 #include "web_host.h"
 
+#include "config.h"
 #include "palette.h"
+#include "player.h"
 #include "video.h"
 
 #include <emscripten.h>
@@ -114,16 +116,96 @@ static Uint16 modifiers(void)
 	     | (held[SDL_SCANCODE_LCTRL] ? KMOD_LCTRL : 0) | (held[SDL_SCANCODE_LALT] ? KMOD_LALT : 0) | (caps ? KMOD_CAPS : 0);
 }
 
+#define CODES (int)(sizeof set1 / sizeof set1[0])
+#define BOTH_SIDEKICKS 0x70        /* not a key of the keyboard: the touch button that fires the left and the right sidekick together */
+
 EMSCRIPTEN_KEEPALIVE void wasm_key_event(int code, int down)
 {
-	if (code > 0 && code < (int)(sizeof set1 / sizeof set1[0]) && set1[code] != SDL_SCANCODE_UNKNOWN)
+	if (code == BOTH_SIDEKICKS || (code > 0 && code < CODES && set1[code] != SDL_SCANCODE_UNKNOWN))
 		push(IN_KEY, code, down != 0, 0, 0);
+}
+
+/* ---- the game's own keys (Setup, Keyboard), for the page's Redefine keyboard keys: action 0..7 as in KeySettingsIndex, keys as set-1 codes, 0 for none -------- */
+
+EMSCRIPTEN_KEEPALIVE int wasm_key_binding(int action)
+{
+	if (action < 0 || action >= (int)(sizeof keySettings / sizeof keySettings[0]))
+		return 0;
+	for (int code = 1; code < CODES; ++code)
+		if (set1[code] != SDL_SCANCODE_UNKNOWN && set1[code] == keySettings[action])
+			return code;
+	return 0;                                  /* a key the page cannot send: shown as none */
+}
+
+EMSCRIPTEN_KEEPALIVE void wasm_key_bind(int action, int code)
+{
+	if (action < 0 || action >= (int)(sizeof keySettings / sizeof keySettings[0]))
+		return;
+	keySettings[action] = (code > 0 && code < CODES) ? set1[code] : SDL_SCANCODE_UNKNOWN;
+	saveConfiguration();
+}
+
+EMSCRIPTEN_KEEPALIVE void wasm_keys_reset(void)
+{
+	memcpy(keySettings, defaultKeySettings, sizeof keySettings);
+	saveConfiguration();
+}
+
+/* the page's Export data: the settings and the saved games as they are now, written to their files */
+EMSCRIPTEN_KEEPALIVE void wasm_save(void)
+{
+	saveConfiguration();
+	saveSaves();
+}
+
+/* where the first player's ship is (tests): y in the high half, x in the low */
+EMSCRIPTEN_KEEPALIVE int wasm_ship(void)
+{
+	return (int)(((unsigned)player[0].y << 16) | ((unsigned)player[0].x & 0xFFFF));
+}
+
+/* ---- touch ---------------------------------------------------------------------------------------------------------------------------- */
+
+static int touch_x, touch_y, touch_on;
+static Uint32 flown_at, typed_at;
+static int flown, typed;
+
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+EMSCRIPTEN_KEEPALIVE void wasm_touch_stick(int x, int y, int on)
+{
+	touch_x = clampi(x, -8, 8);
+	touch_y = clampi(y, -8, 8);
+	touch_on = on != 0;
+}
+
+/* the page asks whether a level is being flown, and whether a field takes text: said by the game each frame, so it ends a quarter second after the last */
+EMSCRIPTEN_KEEPALIVE int wasm_touch_playing(void) { return flown && SDL_GetTicks() - flown_at < 250; }
+EMSCRIPTEN_KEEPALIVE int wasm_touch_text(void)    { return typed && SDL_GetTicks() - typed_at < 250; }
+
+void wasm_touch_frame(void)
+{
+	flown = 1;
+	flown_at = SDL_GetTicks();
+}
+
+int wasm_touch_move(int *x, int *y)
+{
+	if (!touch_on)
+		return 0;
+	*x = touch_x;
+	*y = touch_y;
+	return 1;
+}
+
+void wasm_touch_text_frame(void)
+{
+	typed = 1;
+	typed_at = SDL_GetTicks();
 }
 
 /* the pointer: 640x200, as the DOS mouse driver had it in mode 13h, absolute or as a movement; buttons: 1 left, 2 right, 4 middle */
 static int mouse_x = 320, mouse_y = 100, mouse_buttons;
-
-static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 EMSCRIPTEN_KEEPALIVE void wasm_pointer_event(int relative, int x, int y, int buttons)
 {
@@ -152,7 +234,20 @@ void wasm_input_pump(void)
 		SDL_Event ev;
 		SDL_zero(ev);
 
-		if (in.type == IN_KEY)
+		if (in.type == IN_KEY && in.a == BOTH_SIDEKICKS)
+		{
+			const SDL_Scancode both[2] = { keySettings[KEY_SETTING_LEFT_SIDEKICK], keySettings[KEY_SETTING_RIGHT_SIDEKICK] };
+			for (int i = 0; i < 2; ++i)
+			{
+				SDL_zero(ev);
+				ev.type = in.b ? SDL_KEYDOWN : SDL_KEYUP;
+				ev.key.state = in.b ? SDL_PRESSED : SDL_RELEASED;
+				ev.key.keysym.scancode = both[i];
+				ev.key.keysym.sym = SDL_SCANCODE_TO_KEYCODE(both[i]);
+				SDL_PushEvent(&ev);
+			}
+		}
+		else if (in.type == IN_KEY)
 		{
 			const SDL_Scancode scancode = set1[in.a];
 			const Uint8 repeat = in.b && held[scancode];

@@ -13,13 +13,28 @@ let M = null, sound = null;
 const loader = document.getElementById('loader');
 const status = (text) => { document.getElementById('loader-status').textContent = text; };
 
+// what the shell's menus and touch controls ask of the running game (shell-config.js)
+const USER = `${SAVES}/opentyrian`;                       // where the game keeps its files
+const exists = (path) => M.FS.analyzePath(path).exists;
 const game = {
+  running: () => !!M && shell.running,
+  binding: (action) => (M ? M._wasm_key_binding(action) : 0),
+  bind: (action, code) => M._wasm_key_bind(action, code),
+  resetKeys: () => M._wasm_keys_reset(),
+  savedFiles() {
+    if (!M) return [];
+    if (shell.running) M._wasm_save();                    // as they are now, also what the game would only write when it quits
+    return ['opentyrian.cfg', 'tyrian.cfg', 'tyrian.sav'].filter((name) => exists(`${USER}/${name}`))
+      .map((name) => ({ name, bytes: new Uint8Array(M.FS.readFile(`${USER}/${name}`)) }));
+  },
+  async importFiles(files) {
+    if (!exists(USER)) M.FS.mkdir(USER);
+    for (const { name, bytes } of files) M.FS.writeFile(`${USER}/${name}`, bytes);
+    await new Promise((resolve, reject) => M.FS.syncfs(false, (e) => (e ? reject(e) : resolve())));       // kept before the page restarts the game
+  },
   async forget() {
     if (!M) return;
-    for (const dir of [`${SAVES}/opentyrian`]) {
-      if (!M.FS.analyzePath(dir).exists) continue;
-      for (const name of M.FS.readdir(dir)) if (name !== '.' && name !== '..') M.FS.unlink(`${dir}/${name}`);
-    }
+    if (exists(USER)) for (const name of M.FS.readdir(USER)) if (name !== '.' && name !== '..') M.FS.unlink(`${USER}/${name}`);
     await sync(false);
   },
 };
