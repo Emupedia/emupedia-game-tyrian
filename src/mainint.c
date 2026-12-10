@@ -51,6 +51,9 @@
 #include "varz.h"
 #include "vga256d.h"
 #include "video.h"
+#ifdef __EMSCRIPTEN__
+#include "web_host.h"
+#endif
 
 #include <assert.h>
 #include <math.h>
@@ -2015,6 +2018,9 @@ void JE_highScoreCheck(void)
 					// TODO: Rework this so that cursor blink timing is independent of input.
 					while (true)
 					{
+#ifdef __EMSCRIPTEN__
+						wasm_touch_text_frame();
+#endif
 						flash = (flash == 8 * 16 + 10) ? 8 * 16 + 2 : 8 * 16 + 10;
 						temp3 = (temp3 == 6) ? 2 : 6;
 
@@ -2757,6 +2763,9 @@ void JE_operation(JE_byte slot)
 			// TODO: Rework this so that cursor blink timing is independent of input.
 			while (true)
 			{
+#ifdef __EMSCRIPTEN__
+				wasm_touch_text_frame();
+#endif
 				flash = (flash == 8 * 16 + 10) ? 8 * 16 + 2 : 8 * 16 + 10;
 				temp3 = (temp3 == 6) ? 2 : 6;
 
@@ -3494,6 +3503,20 @@ redo:
 					mouseXC += mouseXR;
 					mouseYC += mouseYR;
 				}
+
+#ifdef __EMSCRIPTEN__
+				// the page's touch joystick moves the first player's ship as the mouse does, in pixels a frame
+				if (playerNum_ == 1 && !playDemo)
+				{
+					int touchX, touchY;
+					wasm_touch_frame();
+					if (wasm_touch_move(&touchX, &touchY))
+					{
+						mouseXC += 4 * touchX;
+						mouseYC += 4 * touchY;
+					}
+				}
+#endif
 
 				/* keyboard input */
 				if ((inputDevice == 0 || inputDevice == 1) && !playDemo)

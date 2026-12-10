@@ -2,3 +2,5 @@
 build/
 # game files whose names the repository's own rules would ignore (newsh~.shp)
 !web/data/*
+# the logs on-other-desktop.ps1 writes next to a test it runs
+tools/*.log

@@ -19,7 +19,8 @@ node wasm/pack-web.mjs                           # into docs/
 node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: pictures as PNG files, and the sound
 ```
 
-`wasm/tools/page-test.mjs` plays the packed site in a muted Chromium; run it on a desktop of its own so that its window does not take the focus.
+`wasm/tools/page-test.mjs` plays the packed site in a muted Chromium, and `wasm/tools/bar-test.mjs` the game bar's parts (keys, How to play, export and import,
+touch); run them on a desktop of their own so that their windows do not take the focus.
 
 ## How it works
 
@@ -30,8 +31,15 @@ node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: picture
   shell. `web/audio.js` and `audio-worklet.js` play what the game's own mixer renders.
 - `web/data/`: the files of `tyrian21.zip` (https://camanis.net/tyrian/) without its DOS programs, and the freeware licence.
 
+## The game bar
+
+- **Controls, Redefine keyboard keys** changes the game's own keys at once, also in a level (`wasm_key_bind`); the game keeps one key an action, in
+  `opentyrian.cfg`, which its own Setup menu changes too.
+- **Game** exports and imports `tyrian.sav`, `tyrian.cfg` and `opentyrian.cfg` (the save and settings of the DOS game are the same formats), and deletes them.
+- **Touch:** a joystick under the thumb in a level (it moves the ship as the mouse does, in `mainint.c`), Auto, Mode (the rear weapon), Side (both sidekicks) and Fire;
+  in the menus a finger is the mouse, and a keyboard comes up where a name is typed.
+
 ## Not yet
 
-Key remapping from the game bar (the game's Setup menu has its controls), export and import of saves, the touch controls in a level, and frames between the game's own
-steps with the sub-pixel scroll. Network play does not exist in a browser. The game's own graphics settings (its scalers, fullscreen) change nothing here: the
-shell's Video settings do that.
+Frames between the game's own steps with the sub-pixel scroll. Network play does not exist in a browser. The game's own graphics settings (its scalers, fullscreen)
+change nothing here: the shell's Video settings do that.
