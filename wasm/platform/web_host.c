@@ -1,0 +1,211 @@
+/*
+ * The browser build of OpenTyrian: the page's side of the game.  No SDL window is opened: the page (EmuShell) reads the 320x200 picture and its palette from
+ * here and draws them itself, and sends keys and the pointer, which become SDL events.
+ *
+ * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software
+ * Foundation; either version 2 of the License, or (at your option) any later version.
+ */
+#include "web_host.h"
+
+#include "palette.h"
+#include "video.h"
+
+#include <emscripten.h>
+#include <stdint.h>
+#include <string.h>
+
+/* ---- the picture ---------------------------------------------------------------------------------------------------------------------- */
+
+static uint8_t stage[vga_width * vga_height];   /* drawn, not presented yet */
+static uint8_t frame[vga_width * vga_height];   /* what the page reads */
+static uint8_t frame_pal[256 * 3];              /* 6 bits a part, as the VGA had them and EmuShell reads them */
+static int frames;
+
+EMSCRIPTEN_KEEPALIVE uint8_t *wasm_get_fb(void)  { return frame; }
+EMSCRIPTEN_KEEPALIVE uint8_t *wasm_get_pal(void) { return frame_pal; }
+EMSCRIPTEN_KEEPALIVE int wasm_frames(void)       { return frames; }
+
+void wasm_stage_frame(const SDL_Surface *src)
+{
+	for (int y = 0; y < vga_height; ++y)
+		memcpy(stage + y * vga_width, (const uint8_t *)src->pixels + y * src->pitch, vga_width);
+}
+
+void wasm_present_frame(void)
+{
+	memcpy(frame, stage, sizeof frame);
+
+	for (int i = 0; i < 256; ++i)
+	{
+		Uint8 r, g, b;
+		SDL_GetRGB(rgb_palette[i], main_window_tex_format, &r, &g, &b);
+		frame_pal[i * 3 + 0] = r >> 2;
+		frame_pal[i * 3 + 1] = g >> 2;
+		frame_pal[i * 3 + 2] = b >> 2;
+	}
+	++frames;
+
+	/* the browser paints and delivers input only between turns of the program: one turn for every frame, also for a frame that was late and waited for nothing */
+	emscripten_sleep(0);
+}
+
+/* ---- keys and pointer ----------------------------------------------------------------------------------------------------------------- */
+
+enum { IN_KEY, IN_MOTION, IN_BUTTON };
+typedef struct { int type, a, b, c, d; } Input;
+
+#define QUEUE 256
+static Input queue[QUEUE];
+static unsigned head, tail;
+
+static void push(int type, int a, int b, int c, int d)
+{
+	if (tail - head == QUEUE)
+		++head;                              /* a game that does not look for a long while loses the oldest */
+	queue[tail++ % QUEUE] = (Input){ type, a, b, c, d };
+}
+
+/* PC set-1 scancodes, as EmuShell sends them (without the E0 prefix: the grey keys arrive with the codes of the number pad) */
+static const SDL_Scancode set1[0x59] = {
+	[0x01] = SDL_SCANCODE_ESCAPE,
+	[0x02] = SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3, SDL_SCANCODE_4, SDL_SCANCODE_5, SDL_SCANCODE_6, SDL_SCANCODE_7, SDL_SCANCODE_8, SDL_SCANCODE_9, SDL_SCANCODE_0,
+	[0x0C] = SDL_SCANCODE_MINUS, SDL_SCANCODE_EQUALS, SDL_SCANCODE_BACKSPACE, SDL_SCANCODE_TAB,
+	[0x10] = SDL_SCANCODE_Q, SDL_SCANCODE_W, SDL_SCANCODE_E, SDL_SCANCODE_R, SDL_SCANCODE_T, SDL_SCANCODE_Y, SDL_SCANCODE_U, SDL_SCANCODE_I, SDL_SCANCODE_O, SDL_SCANCODE_P,
+	[0x1A] = SDL_SCANCODE_LEFTBRACKET, SDL_SCANCODE_RIGHTBRACKET, SDL_SCANCODE_RETURN, SDL_SCANCODE_LCTRL,
+	[0x1E] = SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D, SDL_SCANCODE_F, SDL_SCANCODE_G, SDL_SCANCODE_H, SDL_SCANCODE_J, SDL_SCANCODE_K, SDL_SCANCODE_L,
+	[0x27] = SDL_SCANCODE_SEMICOLON, SDL_SCANCODE_APOSTROPHE, SDL_SCANCODE_GRAVE, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_BACKSLASH,
+	[0x2C] = SDL_SCANCODE_Z, SDL_SCANCODE_X, SDL_SCANCODE_C, SDL_SCANCODE_V, SDL_SCANCODE_B, SDL_SCANCODE_N, SDL_SCANCODE_M,
+	[0x33] = SDL_SCANCODE_COMMA, SDL_SCANCODE_PERIOD, SDL_SCANCODE_SLASH, SDL_SCANCODE_RSHIFT, SDL_SCANCODE_KP_MULTIPLY, SDL_SCANCODE_LALT, SDL_SCANCODE_SPACE, SDL_SCANCODE_CAPSLOCK,
+	[0x3B] = SDL_SCANCODE_F1, SDL_SCANCODE_F2, SDL_SCANCODE_F3, SDL_SCANCODE_F4, SDL_SCANCODE_F5, SDL_SCANCODE_F6, SDL_SCANCODE_F7, SDL_SCANCODE_F8, SDL_SCANCODE_F9, SDL_SCANCODE_F10,
+	[0x45] = SDL_SCANCODE_NUMLOCKCLEAR, SDL_SCANCODE_SCROLLLOCK,
+	[0x47] = SDL_SCANCODE_HOME, SDL_SCANCODE_UP, SDL_SCANCODE_PAGEUP, SDL_SCANCODE_KP_MINUS, SDL_SCANCODE_LEFT, SDL_SCANCODE_KP_5, SDL_SCANCODE_RIGHT, SDL_SCANCODE_KP_PLUS,
+	[0x4F] = SDL_SCANCODE_END, SDL_SCANCODE_DOWN, SDL_SCANCODE_PAGEDOWN, SDL_SCANCODE_INSERT, SDL_SCANCODE_DELETE,
+	[0x56] = SDL_SCANCODE_NONUSBACKSLASH, SDL_SCANCODE_F11, SDL_SCANCODE_F12,
+};
+
+/* the characters of a US keyboard, for the names the game lets the player type (the page sends keys, not characters) */
+static const char plain[0x39]   = "\0\0" "1234567890-=" "\0\0" "qwertyuiop[]" "\0\0" "asdfghjkl;'`" "\0\\" "zxcvbnm,./";
+static const char shifted[0x39] = "\0\0" "!@#$%^&*()_+" "\0\0" "QWERTYUIOP{}" "\0\0" "ASDFGHJKL:\"~" "\0|" "ZXCVBNM<>?";
+
+static Uint8 held[SDL_NUM_SCANCODES];
+static int caps;
+
+/* the key's symbol on a US keyboard (SDL_GetKeyFromScancode has a table only with a window) */
+static SDL_Keycode symbol(int code, SDL_Scancode scancode)
+{
+	switch (scancode)
+	{
+	case SDL_SCANCODE_ESCAPE:    return SDLK_ESCAPE;
+	case SDL_SCANCODE_RETURN:    return SDLK_RETURN;
+	case SDL_SCANCODE_BACKSPACE: return SDLK_BACKSPACE;
+	case SDL_SCANCODE_TAB:       return SDLK_TAB;
+	case SDL_SCANCODE_SPACE:     return SDLK_SPACE;
+	case SDL_SCANCODE_DELETE:    return SDLK_DELETE;
+	default:
+		if (code < 0x39 && plain[code] != 0)
+			return (SDL_Keycode)plain[code];
+		return SDL_SCANCODE_TO_KEYCODE(scancode);
+	}
+}
+
+static Uint16 modifiers(void)
+{
+	return (held[SDL_SCANCODE_LSHIFT] ? KMOD_LSHIFT : 0) | (held[SDL_SCANCODE_RSHIFT] ? KMOD_RSHIFT : 0)
+	     | (held[SDL_SCANCODE_LCTRL] ? KMOD_LCTRL : 0) | (held[SDL_SCANCODE_LALT] ? KMOD_LALT : 0) | (caps ? KMOD_CAPS : 0);
+}
+
+EMSCRIPTEN_KEEPALIVE void wasm_key_event(int code, int down)
+{
+	if (code > 0 && code < (int)(sizeof set1 / sizeof set1[0]) && set1[code] != SDL_SCANCODE_UNKNOWN)
+		push(IN_KEY, code, down != 0, 0, 0);
+}
+
+/* the pointer: 640x200, as the DOS mouse driver had it in mode 13h, absolute or as a movement; buttons: 1 left, 2 right, 4 middle */
+static int mouse_x = 320, mouse_y = 100, mouse_buttons;
+
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+EMSCRIPTEN_KEEPALIVE void wasm_pointer_event(int relative, int x, int y, int buttons)
+{
+	const int dx = relative ? x : x - mouse_x;
+	const int dy = relative ? y : y - mouse_y;
+
+	mouse_x = clampi(mouse_x + dx, 0, 639);
+	mouse_y = clampi(mouse_y + dy, 0, 199);
+	if (dx != 0 || dy != 0)
+		push(IN_MOTION, mouse_x, mouse_y, dx, dy);
+
+	const int changed = (buttons & 7) ^ mouse_buttons;
+	mouse_buttons = buttons & 7;
+	for (int bit = 0; bit < 3; ++bit)
+		if (changed & (1 << bit))
+			push(IN_BUTTON, bit, (mouse_buttons >> bit) & 1, mouse_x, mouse_y);
+}
+
+void wasm_input_pump(void)
+{
+	static const Uint8 sdl_button[3] = { SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT, SDL_BUTTON_MIDDLE };
+
+	while (head != tail)
+	{
+		const Input in = queue[head++ % QUEUE];
+		SDL_Event ev;
+		SDL_zero(ev);
+
+		if (in.type == IN_KEY)
+		{
+			const SDL_Scancode scancode = set1[in.a];
+			const Uint8 repeat = in.b && held[scancode];
+			held[scancode] = (Uint8)in.b;
+			if (scancode == SDL_SCANCODE_CAPSLOCK && in.b && !repeat)
+				caps = !caps;
+
+			ev.type = in.b ? SDL_KEYDOWN : SDL_KEYUP;
+			ev.key.state = in.b ? SDL_PRESSED : SDL_RELEASED;
+			ev.key.repeat = repeat;
+			ev.key.keysym.scancode = scancode;
+			ev.key.keysym.sym = symbol(in.a, scancode);
+			ev.key.keysym.mod = modifiers();
+			SDL_PushEvent(&ev);
+
+			if (in.b && !held[SDL_SCANCODE_LCTRL] && !held[SDL_SCANCODE_LALT])
+			{
+				char ch = 0;
+				if (in.a == 0x39)
+					ch = ' ';
+				else if (in.a < 0x39)
+				{
+					const int upper = held[SDL_SCANCODE_LSHIFT] || held[SDL_SCANCODE_RSHIFT];
+					ch = (upper ? shifted : plain)[in.a];
+					if (caps && ch >= 'a' && ch <= 'z' && !upper)
+						ch -= 'a' - 'A';
+				}
+				if (ch != 0)
+				{
+					SDL_zero(ev);
+					ev.type = SDL_TEXTINPUT;
+					ev.text.text[0] = ch;
+					SDL_PushEvent(&ev);
+				}
+			}
+		}
+		else if (in.type == IN_MOTION)
+		{
+			ev.type = SDL_MOUSEMOTION;
+			ev.motion.x = in.a;
+			ev.motion.y = in.b;
+			ev.motion.xrel = in.c;
+			ev.motion.yrel = in.d;
+			SDL_PushEvent(&ev);
+		}
+		else
+		{
+			ev.type = in.b ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+			ev.button.button = sdl_button[in.a];
+			ev.button.state = in.b ? SDL_PRESSED : SDL_RELEASED;
+			ev.button.x = in.c;
+			ev.button.y = in.d;
+			SDL_PushEvent(&ev);
+		}
+	}
+}

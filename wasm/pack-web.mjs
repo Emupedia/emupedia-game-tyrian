@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+// Assembles the static site, by default into docs/ at the root of the repository: the folder GitHub Pages serves.
+//
+//   node wasm/pack-web.mjs [--out=docs]
+//
+// Needs both web builds and the depixelizer's module first:
+//   node wasm/build.mjs --target=web
+//   node wasm/build.mjs --target=web --yield=jspi
+//   node wasm/shell/tools/build-depixel.mjs --out=wasm/build/depixel
+//
+// Result: the page (index.html, host.js, ...) and data/ (the freeware Tyrian 2.1, with data/index.json listing it), shell/ (the wasm/shell submodule's web folder)
+// and tyrian/jspi/ and tyrian/asyncify/ with the program.  Every address in the page is relative, so it works from a sub-path.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
+const out = path.resolve(process.argv.slice(2).find((a) => a.startsWith('--out='))?.slice(6) ?? path.join(root, 'docs'));
+
+const inside = (a, b) => { const r = path.relative(a, b); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
+if (inside(out, root) || inside(out, here) || path.dirname(out) === out) {
+  console.error(`refusing to empty ${out}: it is, or holds, the sources`);
+  process.exit(2);
+}
+
+const need = (file, hint) => { if (!fs.existsSync(file)) { console.error(`missing ${file}: ${hint}`); process.exit(1); } return file; };
+const modules = [['web-jspi', 'jspi'], ['web', 'asyncify']].flatMap(([tag, dir]) => ['tyrian.js', 'tyrian.wasm'].map((f) =>
+  [need(path.join(here, 'build', tag, f), 'node wasm/build.mjs --target=web [--yield=jspi]'), path.join('tyrian', dir, f)]));
+const depixel = need(path.join(here, 'build/depixel/depixel.js'), 'node wasm/shell/tools/build-depixel.mjs --out=wasm/build/depixel');
+const shell = path.dirname(need(path.join(here, 'shell/web/shell.js'), 'git submodule update --init'));
+
+fs.rmSync(out, { recursive: true, force: true });
+fs.cpSync(path.join(here, 'web'), out, { recursive: true });
+fs.cpSync(shell, path.join(out, 'shell'), { recursive: true });
+fs.copyFileSync(depixel, path.join(out, 'shell/depixel.js'));
+for (const [from, to] of modules) {
+  fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true });
+  fs.copyFileSync(from, path.join(out, to));
+}
+const data = fs.readdirSync(path.join(out, 'data')).filter((f) => f !== 'index.json').sort();
+fs.writeFileSync(path.join(out, 'data/index.json'), `${JSON.stringify(data.filter((f) => f !== 'LICENSE.txt'))}\n`);
+fs.writeFileSync(path.join(out, '.nojekyll'), '');
+fs.writeFileSync(path.join(out, '.gitattributes'), '# the game data stays byte for byte\ndata/** -text -diff\ntyrian/** -diff\n');
+fs.writeFileSync(path.join(out, '.gitignore'), '# the repository\'s rules would ignore some names of the game data (newsh~.shp)\n!data/*\n');
+
+let files = 0, bytes = 0;
+const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { files++; bytes += fs.statSync(p).size; } } };
+walk(out);
+console.log(`wrote ${out}: ${files} files, ${(bytes / 1048576).toFixed(1)} MiB`);

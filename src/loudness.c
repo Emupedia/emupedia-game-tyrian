@@ -75,6 +75,10 @@ static Uint8 channelVolume[CHANNEL_COUNT];
 #define CHANNEL_VOLUME_LEVELS 8
 
 static void audioCallback(void *userdata, Uint8 *stream, int size);
+#ifdef __EMSCRIPTEN__
+static int webSampleRate = 44100;  // the rate of the page's audio (wasm_audio_set_rate)
+static bool webAudioReady = false;
+#endif
 
 static void load_song(unsigned int song_num);
 
@@ -83,6 +87,9 @@ bool init_audio(void)
 	if (audio_disabled)
 		return false;
 
+#ifdef __EMSCRIPTEN__
+	audioSampleRate = webSampleRate;
+#else
 	SDL_AudioSpec ask, got;
 
 	ask.freq = 11025 * OUTPUT_QUALITY;
@@ -116,6 +123,7 @@ bool init_audio(void)
 	}
 
 	audioSampleRate = got.freq;
+#endif
 
 	samplesPerLdsUpdate = 2 * (audioSampleRate / ldsUpdate2Rate);
 	samplesPerLdsUpdateFrac = 2 * (audioSampleRate % ldsUpdate2Rate);
@@ -126,7 +134,11 @@ bool init_audio(void)
 
 	opl_init();
 
+#ifdef __EMSCRIPTEN__
+	webAudioReady = true;
+#else
 	SDL_PauseAudioDevice(audioDevice, 0); // unpause
+#endif
 
 	return true;
 }
@@ -397,3 +409,31 @@ void multiSamplePlay(const Sint16 *samples, size_t sampleCount, Uint8 chan, Uint
 
 	SDL_UnlockAudioDevice(audioDevice);
 }
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+
+/* The page's audio: the rate before the game starts, then as many stereo frames as it asks for, made by the same mixer as the SDL callback (the program has one
+ * thread, so it runs only while the game waits, which is what the lock of the SDL device was for). */
+EMSCRIPTEN_KEEPALIVE void wasm_audio_set_rate(int hz)
+{
+	if (hz >= 8000 && hz <= 192000)
+		webSampleRate = hz;
+}
+
+EMSCRIPTEN_KEEPALIVE float *wasm_audio_render(int count)
+{
+	static Sint16 mono[8192];
+	static float stereo[2 * 8192];
+
+	count = MAX(0, MIN(count, 8192));
+	if (webAudioReady)
+		audioCallback(NULL, (Uint8 *)mono, count * sizeof (Sint16));
+	else
+		memset(mono, 0, count * sizeof (Sint16));
+
+	for (int i = 0; i < count; ++i)
+		stereo[2 * i] = stereo[2 * i + 1] = mono[i] / 32768.0f;
+	return stereo;
+}
+#endif
