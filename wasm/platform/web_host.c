@@ -9,6 +9,7 @@
 
 #include "config.h"
 #include "helptext.h"
+#include "opentyr.h"
 #include "palette.h"
 #include "params.h"
 #include "player.h"
@@ -16,6 +17,7 @@
 
 #include <emscripten.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 /* ---- the picture ---------------------------------------------------------------------------------------------------------------------- */
@@ -185,6 +187,23 @@ EMSCRIPTEN_KEEPALIVE void wasm_save(void)
 {
 	saveConfiguration();
 	saveSaves();
+}
+
+/* the page's Saved Data lists the saved games: slot 1..22 (1-11 one player, 12-22 two players; 11 and 22 are the game's own LAST LEVEL) as
+ * "name \t level \t episode \t cash \t second player's cash \t difficulty", or "" for an empty slot */
+EMSCRIPTEN_KEEPALIVE const char *wasm_save_slot(int slot)
+{
+	static char text[96];
+
+	if (slot < 1 || slot > SAVE_FILES_NUM || saveFiles[slot - 1].level == 0)
+		return "";
+
+	const JE_SaveFileType *const save = &saveFiles[slot - 1];
+	const int difficulty = save->difficulty < COUNTOF(difficultyNameB) ? save->difficulty : 0;
+
+	snprintf(text, sizeof text, "%s\t%s\t%d\t%u\t%u\t%s", save->name, save->levelName, save->episode,
+	         (unsigned)save->score, (unsigned)save->score2, difficultyNameB[difficulty]);
+	return text;
 }
 
 /* where the first player's ship is (tests): y in the high half, x in the low */
