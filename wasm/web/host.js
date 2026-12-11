@@ -16,8 +16,43 @@ const status = (text) => { document.getElementById('loader-status').textContent 
 // what the shell's menus and touch controls ask of the running game (shell-config.js)
 const USER = `${SAVES}/opentyrian`;                       // where the game keeps its files
 const exists = (path) => M.FS.analyzePath(path).exists;
+// a string of the module (the game's names, in plain ASCII)
+const cstr = (ptr) => { let s = ''; for (let i = ptr; M.HEAPU8[i]; i++) s += String.fromCharCode(M.HEAPU8[i]); return s.trim(); };
+const PLAY = 'tyrian.play';                               // sessionStorage: what the restarted page starts (Game: Destruct, the secret ships, SuperTyrian)
+let christmasRunning = 'ask';
+// the cheats and easter eggs kept by the page: [its choice's name, the export that sets it]
+const flag = (name, send) => ({
+  get: () => shell.prefs.get(name, '0') === '1',
+  set: (on) => { shell.prefs.set(name, on ? '1' : '0'); if (M) send(on ? 1 : 0); },
+});
+const god = flag('god', (on) => M._wasm_set_god(on)), rich = flag('rich', (on) => M._wasm_set_rich(on)), difficulties = flag('difficulties', (on) => M._wasm_set_all_difficulties(on));
+const christmas = () => { const kept = shell.prefs.get('christmas', 'ask'); return ['ask', 'on', 'off'].includes(kept) ? kept : 'ask'; };
 const game = {
   running: () => !!M && shell.running,
+  flying: () => !!M && shell.running && M._wasm_touch_playing() === 1,
+  // starts it at once when the game is at its title screen; false when it is not (shell-config.js then asks, and restartInto)
+  play(code) {
+    if (!M || !shell.running || M._wasm_at_title() !== 1) return false;
+    M._wasm_request(code);
+    shell.el.canvas.focus();
+    return true;
+  },
+  restartInto(code) {
+    try { sessionStorage.setItem(PLAY, String(code)); } catch { /* no storage: the restart ends at the title screen */ }
+    shell.core.reload();
+  },
+  shipName: (i) => cstr(M._wasm_ship_name(i)),
+  codeWord: (i) => cstr(M._wasm_code_word(i)),
+  detail: () => M._wasm_detail(), setDetail: (n) => M._wasm_set_detail(n),
+  speed: () => M._wasm_speed(), setSpeed: (n) => M._wasm_set_speed(n),
+  nortShip: () => { M._wasm_nort_ship(); shell.el.canvas.focus(); },
+  skipLevel: () => { M._wasm_skip_level(); shell.el.canvas.focus(); },
+  god: god.get, setGod: god.set,
+  rich: rich.get, setRich: rich.set,
+  difficulties: difficulties.get, setDifficulties: difficulties.set,
+  christmas,
+  christmasRunning: () => christmasRunning,
+  setChristmas: (value) => shell.prefs.set('christmas', value),
   binding: (action) => (M ? M._wasm_key_binding(action) : 0),
   bind: (action, code) => M._wasm_key_bind(action, code),
   resetKeys: () => M._wasm_keys_reset(),
@@ -92,6 +127,16 @@ async function boot() {
     await sync(true);
   } catch (e) { storageProblem(e); }
 
+  // Detail Level: Pentium became the default.  A browser that kept the old one (High, byte 5 of tyrian.cfg) is given the new one, once.
+  if (shell.prefs.get('pentium', '0') !== '1') {
+    const cfg = `${USER}/tyrian.cfg`;
+    if (exists(cfg)) {
+      const bytes = M.FS.readFile(cfg);
+      if (bytes.length === 28 && bytes[5] === 3) { bytes[5] = 4; M.FS.writeFile(cfg, bytes); }
+    }
+    shell.prefs.set('pentium', '1');
+  }
+
   loader.hidden = true;
   shell.show();
   shell.attach(M);
@@ -105,7 +150,20 @@ async function boot() {
     get renderer() { return shell.video.renderer; },
   };
 
-  Promise.resolve(M.callMain(['--data=/data'])).catch((e) => {
+  // the choices of Game: Cheats and Easter eggs, and what a restart was asked to play
+  let asked = 0;
+  try { asked = Number(sessionStorage.getItem(PLAY)) || 0; sessionStorage.removeItem(PLAY); } catch { /* no storage */ }
+  christmasRunning = christmas();
+  M._wasm_set_god(god.get() ? 1 : 0);
+  M._wasm_set_rich(rich.get() ? 1 : 0);
+  M._wasm_set_all_difficulties(difficulties.get() ? 1 : 0);
+  M._wasm_set_christmas(christmasRunning === 'on' ? 1 : 0);
+  if (asked) M._wasm_request(asked);
+  const args = ['--data=/data'];
+  if (christmasRunning === 'on') args.push('--xmas');
+  else if (christmasRunning === 'off' || asked) args.push('--no-xmas');       // (a restart into something does not stop at the question)
+
+  Promise.resolve(M.callMain(args)).catch((e) => {
     if (e && e.name === 'ExitStatus') return;                 // Quit: onExit has said so
     log(String((e && e.stack) || e), true);
     shell.stop();
