@@ -30,8 +30,9 @@ node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: picture
 ```
 
 `wasm/tools/page-test.mjs` plays the packed site in a muted Chromium, `wasm/tools/bar-test.mjs` the game bar's parts (keys, How to play, export and import, touch)
-`wasm/tools/menus-test.mjs` Detail Level and Game Speed in the bar and in the game's menus, `wasm/tools/saves-test.mjs` the saved games the bar lists and
-`wasm/tools/sound-test.mjs` the volumes; run them on a desktop of their own so that their windows do not take the focus.
+`wasm/tools/menus-test.mjs` Detail Level and Game Speed in the bar and in the game's menus, `wasm/tools/saves-test.mjs` the saved games the bar lists,
+`wasm/tools/sound-test.mjs` the volumes and `wasm/tools/gamepad-test.mjs` a gamepad (a made-up one); run them on a desktop of their own so that their windows do not
+take the focus.
 
 ## How it works
 
@@ -48,6 +49,10 @@ node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: picture
 ## The game bar
 
 - **Sound** has the shell's Master and, under it, the game's own **Music** and **Sound FX** volumes: the same settings as in its menus, in both directions.
+- **Controls, Gamepad controls** (`web/gamepad-rows.js`) is the game's own Joystick screen: analog axes, sensitivity, threshold, and which button or stick does each of
+  the ten actions. A gamepad works as soon as the browser shows it to the page (after a first button press), which the DOS-era code could not do: it looked only as
+  it started (`rescan_joysticks` in `src/joystick.c`). A pad of the browser's standard layout starts with the left stick and the D-pad to move, A (or the right
+  trigger) to fire, B to change the rear weapon, X and Y (or the bumpers) for the sidekicks, Start for the menu and Back to pause.
 - **Controls, Redefine keyboard keys** changes the game's own keys at once, also in a level (`wasm_key_bind`); the game keeps one key an action, in
   `opentyrian.cfg`, which its own Setup menu changes too.
 - **Game** has **Detail Level** and **Game Speed**, the two settings of the game's in-level menu; **Destruct**, the artillery game hidden in Tyrian; **Cheats** (God mode, a rich new game, the Nort Ship, winning a level); **Easter eggs** (the seven

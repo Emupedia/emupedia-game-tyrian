@@ -3491,6 +3491,9 @@ redo:
 				{
 					int j = inputDevice  == 0 ? 0 : inputDevice - 3;
 					int j_max = inputDevice == 0 ? joysticks : inputDevice - 3 + 1;
+#ifdef __EMSCRIPTEN__
+					j_max = MIN(j_max, joysticks);  // the gamepad a player chose may have gone
+#endif
 					for (; j < j_max; j++)
 					{
 						poll_joystick(j);

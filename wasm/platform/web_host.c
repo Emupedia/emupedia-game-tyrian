@@ -9,6 +9,7 @@
 
 #include "config.h"
 #include "helptext.h"
+#include "joystick.h"
 #include "loudness.h"
 #include "nortsong.h"
 #include "opentyr.h"
@@ -194,6 +195,90 @@ EMSCRIPTEN_KEEPALIVE void wasm_set_volume(int effects, int volume)
 	saveConfiguration();
 }
 
+/* ---- the page's Gamepad controls: the settings of the game's Joystick screen, for joystick j.  Options: 0 analog axes, 1 sensitivity, 2 threshold.  Actions 0..9 as
+ * that screen lists them: up, right, down, left, fire, change fire, left sidekick, right sidekick, menu, pause -------------------------------------------------- */
+
+static int joystick_muted;
+int wasm_joystick_muted(void) { return joystick_muted; }
+EMSCRIPTEN_KEEPALIVE void wasm_joy_mute(int on) { joystick_muted = on != 0; }
+
+static bool open_pad(int j) { return !ignore_joystick && j >= 0 && j < joysticks && joystick[j].handle != NULL; }
+
+EMSCRIPTEN_KEEPALIVE int wasm_joy_count(void) { return ignore_joystick ? 0 : joysticks; }
+EMSCRIPTEN_KEEPALIVE const char *wasm_joy_name(int j) { return open_pad(j) ? SDL_JoystickName(joystick[j].handle) : ""; }
+
+EMSCRIPTEN_KEEPALIVE int wasm_joy_option(int j, int option)
+{
+	if (!open_pad(j))
+		return 0;
+	return option == 0 ? joystick[j].analog : option == 1 ? joystick[j].sensitivity : joystick[j].threshold;
+}
+
+EMSCRIPTEN_KEEPALIVE void wasm_joy_set_option(int j, int option, int value)
+{
+	if (!open_pad(j))
+		return;
+	if (option == 0)
+		joystick[j].analog = value != 0;
+	else if (option == 1)
+		joystick[j].sensitivity = MIN(MAX(0, value), 10);
+	else
+		joystick[j].threshold = MIN(MAX(0, value), 10);
+	saveConfiguration();
+}
+
+/* what an action has, as the game writes it: "AX 2-, BTN 13" */
+EMSCRIPTEN_KEEPALIVE const char *wasm_joy_assigned(int j, int action)
+{
+	static char text[32];
+
+	text[0] = '\0';
+	if (open_pad(j) && action >= 0 && action < (int)COUNTOF(joystick[j].assignment))
+		joystick_assignments_to_string(text, sizeof text, joystick[j].assignment[action]);
+	return text;
+}
+
+/* an axis (type 1) or a button (type 2) pressed for an action, as the game's screen takes it: the same one again takes it away; else it has the first free place,
+ * or the older one goes */
+EMSCRIPTEN_KEEPALIVE void wasm_joy_assign(int j, int action, int type, int num, int negative)
+{
+	if (!open_pad(j) || action < 0 || action >= (int)COUNTOF(joystick[j].assignment) || (type != AXIS && type != BUTTON) || num < 0)
+		return;
+
+	const Joystick_assignment given = { .type = (Joystick_assignment_types)type, .num = num, .negative_axis = negative != 0 };
+	Joystick_assignment *const slot = joystick[j].assignment[action];
+	const int slots = (int)COUNTOF(joystick[j].assignment[action]);
+
+	int free_slot = -1;
+	for (int i = slots - 1; i >= 0; --i)
+	{
+		if (joystick_assignment_cmp(&given, &slot[i]))
+		{
+			slot[i].type = NONE;
+			saveConfiguration();
+			return;
+		}
+		if (slot[i].type == NONE)
+			free_slot = i;
+	}
+	if (free_slot < 0)
+	{
+		for (int i = 0; i + 1 < slots; ++i)
+			slot[i] = slot[i + 1];
+		free_slot = slots - 1;
+	}
+	slot[free_slot] = given;
+	saveConfiguration();
+}
+
+EMSCRIPTEN_KEEPALIVE void wasm_joy_reset(int j)
+{
+	if (!open_pad(j))
+		return;
+	reset_joystick_assignments(j);
+	saveConfiguration();
+}
+
 /* the page's Export data: the settings and the saved games as they are now, written to their files */
 EMSCRIPTEN_KEEPALIVE void wasm_save(void)
 {
@@ -342,6 +427,8 @@ EMSCRIPTEN_KEEPALIVE void wasm_pointer_event(int relative, int x, int y, int but
 void wasm_input_pump(void)
 {
 	static const Uint8 sdl_button[3] = { SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT, SDL_BUTTON_MIDDLE };
+
+	rescan_joysticks();                    /* a gamepad that came or went since the last look */
 
 	while (head != tail)
 	{
