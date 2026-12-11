@@ -41,7 +41,7 @@ node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: picture
 - `web/host.js`: loads the program and the data, keeps `opentyrian.cfg`, `tyrian.cfg` and `tyrian.sav` in the browser (IndexedDB `/emupedia-tyrian`), and starts the
   shell. `web/audio.js` and `audio-worklet.js` play what the game's own mixer renders.
 - `web/data/`: the files of `tyrian21.zip` (https://camanis.net/tyrian/) without its DOS programs, and the freeware licence.
-- `web/favicon.ico`, made by `tools/make-favicon.mjs` from the gold ship. 16 to 64 are `assets/ship.png`, the game's in-flight sprite (sprite 233 of `tyrian.shp`'s
+- `web/favicon.ico` and `web/tyrian-icon.png` (the picture of About Tyrian, which is the favicon's 256), made by `tools/make-favicon.mjs` from the gold ship. 16 to 64 are `assets/ship.png`, the game's in-flight sprite (sprite 233 of `tyrian.shp`'s
   ship sheet), pixel for pixel; 96 to 256 are `assets/ship-hires.png`, the upgrade screen's picture of the ship, cut from the 4x upscale of Tyrian 2000's sprites
   that comes with OpenTyrian2000-Enhanced (made with the 4x-PixelPerfectV4 model). The art is Tyrian's.
 
