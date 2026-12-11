@@ -2,6 +2,7 @@
 // data for Export and Import, the buttons of the touch controls and its part of How to play.  `game` is what host.js knows about the running game.
 
 import { SCANCODES } from './shell/keymap.js';
+import { volumeControls } from './shell/volumes.js';
 
 const ABOUT = `<section class="about-block" data-about="game">
   <img class="about-logo" src="tyrian-icon.png" width="88" height="88" alt="Tyrian">
@@ -64,7 +65,16 @@ const FILES = ['opentyrian.cfg', 'tyrian.cfg', 'tyrian.sav'];
 const WHAT = { 'opentyrian.cfg': 'the keys and other settings', 'tyrian.cfg': 'the game\'s settings, as the DOS game keeps them', 'tyrian.sav': 'saved games and high scores' };
 const SAVE_SIZE = 2502;                                    // tyrian.sav: SAVE_FILE_SIZE + 4 of src/config.c, the same as the DOS game's
 
+// the game's own two volumes, under the shell's Master: the sliders of Sound, which host.js links to the game (shell/volumes.js)
+export const tyrianVolumes = (game) => [
+  { id: 'music', label: 'Music', dflt: 87, get: () => game.volume(0), set: (v) => game.setVolume(0, v),
+    help: 'How loud the music is, under the Master volume: the same setting as Music Volume in the game\'s menus. Double-click the slider to go back to 87%.' },
+  { id: 'sfx', label: 'Sound FX', dflt: 87, get: () => game.volume(1), set: (v) => game.setVolume(1, v),
+    help: 'How loud the sound effects are, under the Master volume: the same setting as Sound Volume in the game\'s menus. Double-click the slider to go back to 87%.' },
+];
+
 export function tyrianShell(game) {
+  const { model, sound } = volumeControls(tyrianVolumes(game));
   const keys = {
     actions: ACTIONS,
     slots: 1,
@@ -217,8 +227,9 @@ export function tyrianShell(game) {
   const menu = {
     icons: {
       'Detail Level': 'sparkles', 'Game Speed': 'gauge', Destruct: 'bomb', Cheats: 'sparkles', 'Easter eggs': 'egg', 'God mode': 'shield', 'Rich new game': 'sparkles', 'Nort Ship': 'jet', 'Win this level': 'ffwd',
-      SuperTyrian: 'target', 'SuperTyrian, easier': 'target', 'All difficulty levels': 'gauge', Christmas: 'tree',
+      SuperTyrian: 'target', 'SuperTyrian, easier': 'target', 'All difficulty levels': 'gauge', Christmas: 'tree', Music: 'note', 'Sound FX': 'sparkles',
     },
+    sound,
     game: {
       value: () => '',
       help: 'Detail level, game speed, Destruct, cheats, easter eggs and your saved games.',
@@ -253,14 +264,15 @@ export function tyrianShell(game) {
     stage: {
       label: 'Tyrian game screen',
       about: ABOUT,
-      storageHint: 'This browser would not keep saved games or settings, so they are lost when the tab closes.',
+      model,
+      storageHint:'This browser would not keep saved games or settings, so they are lost when the tab closes.',
     },
     bar: {
       menu,
       keys,
       data,
       about: { label: 'About Tyrian', help: 'The game: what it is, who made it, and what this page runs.' },
-      texts: { controls: 'The keys, how the mouse is read and the touch controls.' },
+      texts: { controls: 'The keys, how the mouse is read and the touch controls.', sound: 'The volumes: everything, the music and the sound effects.' },
     },
     touch: {
       fire: () => game.binding(FIRE),
