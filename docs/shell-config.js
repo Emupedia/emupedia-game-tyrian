@@ -190,7 +190,7 @@ export function tyrianShell(game) {
   const menu = {
     icons: {
       'Detail Level': 'sparkles', 'Game Speed': 'gauge', Destruct: 'bomb', Cheats: 'sparkles', 'Easter eggs': 'egg', 'God mode': 'shield', 'Rich new game': 'sparkles', 'Nort Ship': 'jet', 'Win this level': 'ffwd',
-      SuperTyrian: 'target', 'SuperTyrian, easier': 'target', 'All difficulty levels': 'gauge', Christmas: 'ghost',
+      SuperTyrian: 'target', 'SuperTyrian, easier': 'target', 'All difficulty levels': 'gauge', Christmas: 'tree',
     },
     game: {
       value: () => '',
