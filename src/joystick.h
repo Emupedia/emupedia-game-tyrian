@@ -84,6 +84,10 @@ void push_joysticks_as_keyboard(void);
 void init_joysticks(void);
 void deinit_joysticks(void);
 
+#ifdef __EMSCRIPTEN__
+void rescan_joysticks(void);
+#endif
+
 void reset_joystick_assignments(int j);
 bool load_joystick_assignments(Config* config, int j);
 bool save_joystick_assignments(Config* config, int j);

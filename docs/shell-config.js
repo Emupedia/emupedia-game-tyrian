@@ -3,6 +3,7 @@
 
 import { SCANCODES } from './shell/keymap.js';
 import { volumeControls } from './shell/volumes.js';
+import { gamepadRows } from './gamepad-rows.js';
 
 const ABOUT = `<section class="about-block" data-about="game">
   <img class="about-logo" src="tyrian-icon.png" width="88" height="88" alt="Tyrian">
@@ -231,6 +232,11 @@ export function tyrianShell(game) {
       SuperTyrian: 'target', 'SuperTyrian, easier': 'target', 'All difficulty levels': 'gauge', Christmas: 'tree', Music: 'note', 'Sound FX': 'sparkles',
     },
     sound,
+    // Controls, Gamepad controls: the settings of the game's own Joystick screen
+    gamepad: {
+      help: 'How a gamepad plays the game, as the game\'s own Joystick screen has it: analog sticks with their sensitivity and threshold, and which button or stick does what.',
+      rows: gamepadRows(game),
+    },
     game: {
       value: () => '',
       help: 'Detail level, game speed, Destruct, cheats, easter eggs and your saved games.',
@@ -245,13 +251,16 @@ export function tyrianShell(game) {
       saved: describeSaved,
     },
     howTo: {
+      mouse: ['Fire', 'Left sidekick', 'Right sidekick'],            // left, right, middle: the game's own, which it does not let change
+      mouseNote: 'The ship flies as the mouse moves, and the keys steer it too. A click on the picture captures the mouse (Controls, Mouse controls turns that off); Esc lets it go.',
       keyboard({ keysOf, cluster, row }) {
         const one = (id) => { const [key] = keysOf(id); return key ? [id, key] : undefined; };
         return row(cluster({ up: one('up'), down: one('down'), left: one('left'), right: one('right') }), 'Move the ship');
       },
       more: ({ capCode, row }) => '<section class="how-sec"><h3>While you play</h3><ul class="how-keys">'
-        + row(capCode('Escape', 'Esc'), 'The game\'s menu') + row(capCode('KeyP', 'P'), 'Pause') + '</ul>'
-        + '<p class="how-note">The mouse steers the ship as well as the keys: the left button fires, the right one fires the left sidekick and the middle one the right.</p></section>'
+        + row(capCode('Escape', 'Esc'), 'The game\'s menu') + row(capCode('KeyP', 'P'), 'Pause') + '</ul></section>'
+        + '<section class="how-sec"><h3>Gamepad</h3><p class="how-note">Press a button on it once for the browser to show it to the page. The left stick or the D-pad moves, A fires, B changes the rear weapon, '
+        + 'X and Y (or the bumpers) fire the sidekicks, Start opens the menu and Back pauses. Controls, Gamepad controls changes all of it.</p></section>'
         + '<section class="how-sec"><h3>Destruct</h3><ul class="how-keys">'
         + row(`${capCode('ArrowLeft', 'Left')}${capCode('ArrowRight', 'Right')}`, 'Aim') + row(`${capCode('ArrowUp', 'Up')}${capCode('ArrowDown', 'Down')}`, 'Power')
         + row(capCode('Enter', 'Enter'), 'Fire') + row(capCode('Backslash', '\\'), 'Next unit') + row(`${capCode('PageUp', 'Page Up')}${capCode('PageDown', 'Page Down')}`, 'Weapon')

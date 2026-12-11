@@ -29,4 +29,7 @@ int wasm_all_difficulties(void);
 int wasm_christmas_chosen(void);
 void wasm_cheats_frame(void);           /* defined in mainint.c, called each frame of a level (tyrian2.c) */
 
+/* joystick.c: the page is waiting for a button of its own (Gamepad controls), so the game sees nothing of the gamepads */
+int wasm_joystick_muted(void);
+
 #endif
