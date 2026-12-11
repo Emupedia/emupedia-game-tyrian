@@ -1,9 +1,10 @@
-// Makes web/favicon.ico from the two pictures of the ship in assets/:  node wasm/tools/make-favicon.mjs
+// Makes web/favicon.ico and web/tyrian-icon.png from the two pictures of the ship in assets/:  node wasm/tools/make-favicon.mjs
 //
 //   256 192 128 96        ship-hires.png (the detailed ship), each pixel the average of what it covers
 //   64 48 32 24 16        ship.png (the game's in-flight sprite on 32x32), nearest neighbour: pixels stay pixels
 //
-// The pictures are 32-bit bitmaps with their masks, except 256, which is a PNG as Windows has it (a quarter of the size).
+// The pictures are 32-bit bitmaps with their masks, except 256, which is a PNG as Windows has it (a quarter of the size).  tyrian-icon.png, the picture of
+// About Tyrian, is that 256 one: the page shows it 88 wide, so it stays sharp on a dense screen.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -129,3 +130,7 @@ pictures.forEach(({ n, bytes }, i) => {
 const file = path.join(here, '../web/favicon.ico');
 fs.writeFileSync(file, Buffer.concat([directory, ...pictures.map((p) => p.bytes)]));
 console.log(`wrote ${file}: ${pictures.map((p) => p.n).join(' ')}, ${fs.statSync(file).size} bytes`);
+
+const about = path.join(here, '../web/tyrian-icon.png');
+fs.writeFileSync(about, pictures[0].bytes);
+console.log(`wrote ${about}: ${pictures[0].n}x${pictures[0].n}, ${pictures[0].bytes.length} bytes`);
