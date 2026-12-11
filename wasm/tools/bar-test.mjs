@@ -139,7 +139,7 @@ try {
   await t.page.screenshot({ path: path.join(shots, '3-level.png') });
 
   // ---- Export data, then Import data after a change ----
-  await t.go('Game');
+  await t.go('Game', 'Saved Data');
   const [download] = await Promise.all([t.page.waitForEvent('download', { timeout: 20000 }), t.panel.getByText('Export data', { exact: true }).click()]);
   const zip = path.join(shots, 'export.zip');
   await download.saveAs(zip);
@@ -150,7 +150,7 @@ try {
   await t.close();
   await t.page.evaluate(() => window.__tyrian.module._wasm_keys_reset());
   say((await t.keys())[2] === 0x4b, 'the keys are reset before the import');
-  await t.go('Game');
+  await t.go('Game', 'Saved Data');
   const [chooser] = await Promise.all([t.page.waitForEvent('filechooser', { timeout: 20000 }), t.panel.getByText('Import data…', { exact: true }).click()]);
   await Promise.all([t.page.waitForEvent('load', { timeout: 60000 }), chooser.setFiles(zip)]);
   await t.ready();

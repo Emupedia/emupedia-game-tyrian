@@ -17,4 +17,16 @@ void wasm_touch_frame(void);
 int wasm_touch_move(int *x, int *y);
 void wasm_touch_text_frame(void);
 
+/* the page's Game section.  What it asked to be started from the title screen (1..7 the secret ships, 8 Destruct, 9 SuperTyrian, 10 the easier SuperTyrian), said
+ * and taken there (tyrian2.c); and its cheats and easter eggs, read where the game has them */
+void wasm_title_frame(void);
+int wasm_requested(void);
+int wasm_take_request(void);
+int wasm_god(void);
+int wasm_take_nort(void);
+int wasm_take_skip(void);
+int wasm_all_difficulties(void);
+int wasm_christmas_chosen(void);
+void wasm_cheats_frame(void);           /* defined in mainint.c, called each frame of a level (tyrian2.c) */
+
 #endif

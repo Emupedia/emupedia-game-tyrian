@@ -47,6 +47,9 @@
 #include "varz.h"
 #include "vga256d.h"
 #include "video.h"
+#ifdef __EMSCRIPTEN__
+#include "web_host.h"
+#endif
 #include "video_scale.h"
 #include "xmas.h"
 
@@ -99,6 +102,31 @@ static const char *getScalingModePickerItem(size_t i, char *buffer, size_t buffe
 	return scaling_mode_names[i];
 }
 
+#ifdef __EMSCRIPTEN__
+// Setup, Graphics, Detail Level (the browser build): the four that the in-level menu offers
+static size_t getDetailLevelPickerItemsCount(void)
+{
+	return 4;
+}
+
+static const char *getDetailLevelPickerItem(size_t i, char *buffer, size_t bufferSize)
+{
+	(void)buffer, (void)bufferSize;
+
+	return detailLevel[i];
+}
+
+static bool graphicsOnly;
+
+// the campaign's Options, Graphics: that menu alone, and out of the setup menu again
+void setupGraphicsMenu(void)
+{
+	graphicsOnly = true;
+	setupMenu();
+	graphicsOnly = false;
+}
+#endif
+
 void setupMenu(void)
 {
 	typedef enum
@@ -112,6 +140,7 @@ void setupMenu(void)
 		MENU_ITEM_DISPLAY,
 		MENU_ITEM_SCALER,
 		MENU_ITEM_SCALING_MODE,
+		MENU_ITEM_DETAIL_LEVEL,
 		MENU_ITEM_MUSIC_VOLUME,
 		MENU_ITEM_SOUND_VOLUME,
 	} MenuItemId;
@@ -157,6 +186,9 @@ void setupMenu(void)
 				{ MENU_ITEM_DISPLAY, "Display:", "Change the display mode.", getDisplayPickerItemsCount, getDisplayPickerItem },
 				{ MENU_ITEM_SCALER, "Scaler:", "Change the pixel art scaling algorithm.", getScalerPickerItemsCount, getScalerPickerItem },
 				{ MENU_ITEM_SCALING_MODE, "Scaling Mode:", "Change the scaling mode.", getScalingModePickerItemsCount, getScalingModePickerItem },
+#ifdef __EMSCRIPTEN__
+				{ MENU_ITEM_DETAIL_LEVEL, "Detail Level:", "Change how much of the picture the game draws.", getDetailLevelPickerItemsCount, getDetailLevelPickerItem },
+#endif
 				{ MENU_ITEM_DONE, "Done", "Return to the previous menu." },
 				{ -1 }
 			},
@@ -182,6 +214,10 @@ void setupMenu(void)
 	MenuId menuParents[COUNTOF(menus)] = { MENU_NONE };
 	size_t selectedMenuItemIndexes[COUNTOF(menus)] = { 0 };
 	MenuId currentMenu = MENU_SETUP;
+#ifdef __EMSCRIPTEN__
+	if (graphicsOnly)
+		currentMenu = MENU_GRAPHICS;  // it has no parent: Done and Esc leave
+#endif
 	MenuItemId currentPicker = MENU_ITEM_NONE;
 	size_t pickerSelectedIndex = 0;
 
@@ -263,6 +299,10 @@ void setupMenu(void)
 
 			case MENU_ITEM_SCALING_MODE:
 				drawFontHvShadow(VGAScreen, xMenuItemValue, y, scaling_mode_names[scaling_mode], FONT_NORMAL, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				break;
+
+			case MENU_ITEM_DETAIL_LEVEL:
+				drawFontHvShadow(VGAScreen, xMenuItemValue, y, detailLevel[processorType - 1], FONT_NORMAL, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
 				break;
 
 			case MENU_ITEM_MUSIC_VOLUME:
@@ -382,6 +422,7 @@ void setupMenu(void)
 									case MENU_ITEM_DISPLAY:
 									case MENU_ITEM_SCALER:
 									case MENU_ITEM_SCALING_MODE:
+									case MENU_ITEM_DETAIL_LEVEL:
 									{
 										action = true;
 										break;
@@ -587,6 +628,14 @@ void setupMenu(void)
 					pickerSelectedIndex = scaling_mode;
 					break;
 				}
+				case MENU_ITEM_DETAIL_LEVEL:
+				{
+					JE_playSampleNum(S_CLICK);
+
+					currentPicker = selectedMenuItemId;
+					pickerSelectedIndex = MIN(processorType, 4) - 1;  // (Wild, the hidden sixth, is not in the list)
+					break;
+				}
 				case MENU_ITEM_MUSIC_VOLUME:
 				{
 					JE_playSampleNum(S_CLICK);
@@ -612,6 +661,9 @@ void setupMenu(void)
 			{
 				fade_black(10);
 
+#ifdef __EMSCRIPTEN__
+				saveConfiguration();  // kept in the browser now: a page is seldom left through the game's Quit
+#endif
 				return;
 			}
 		}
@@ -738,6 +790,12 @@ void setupMenu(void)
 					scaling_mode = pickerSelectedIndex;
 					break;
 				}
+				case MENU_ITEM_DETAIL_LEVEL:
+				{
+					processorType = pickerSelectedIndex + 1;
+					JE_initProcessorType();
+					break;
+				}
 				default:
 					break;
 				}
@@ -820,7 +878,11 @@ int main(int argc, char *argv[])
 	loadPals();
 	JE_loadMainShapeTables(xmas ? "tyrianc.shp" : "tyrian.shp");
 
+#ifdef __EMSCRIPTEN__
+	if (xmas && !wasm_christmas_chosen() && !xmas_prompt())
+#else
 	if (xmas && !xmas_prompt())
+#endif
 	{
 		xmas = false;
 
@@ -868,6 +930,11 @@ int main(int argc, char *argv[])
 	for (; ; )
 	{
 		doLogos |= playDemo && !stoppedDemo;
+
+#ifdef __EMSCRIPTEN__
+		if (wasm_requested())
+			doLogos = false;
+#endif
 
 		if (!isNetworkGame && doLogos)
 		{

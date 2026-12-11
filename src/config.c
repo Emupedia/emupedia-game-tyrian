@@ -696,7 +696,11 @@ void loadConfiguration(void)
 		inputDevice_ = 0;
 		jConfigure = 0;
 		versionNum = 2;
+#ifdef __EMSCRIPTEN__
+		processorType = 4;  // Detail Level: Pentium
+#else
 		processorType = 3;
+#endif
 		midiPort = 1;
 		soundEffects = 1;
 		gammaCorrection = 0;

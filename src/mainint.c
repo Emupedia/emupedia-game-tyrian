@@ -1836,6 +1836,10 @@ JE_boolean JE_inGameSetup(void)
 
 	VGAScreen = temp_surface; /* side-effect of game_screen */
 
+#ifdef __EMSCRIPTEN__
+	saveConfiguration();  // Detail Level, Game Speed and the volumes, kept in the browser now
+#endif
+
 	return result;
 }
 
@@ -2924,6 +2928,30 @@ void JE_inGameDisplays(void)
 		JE_outText(VGAScreen, 90, 170, "Cheaters always prosper.", 3, 4);
 	}
 }
+
+#ifdef __EMSCRIPTEN__
+// the page's cheats (Game, Cheats), each frame of a level: what the game's own key combinations in JE_mainKeyboardInput do
+void wasm_cheats_frame(void)
+{
+	if (wasm_god() && !superTyrian)
+		youAreCheating = true;
+	if (wasm_take_nort() && !isNetworkGame)
+	{
+		player[0].items.ship = 12;                     // Nort Ship
+		player[0].items.special = 13;                  // Astral Zone
+		player[0].items.weapon[FRONT_WEAPON].id = 36;  // NortShip Super Pulse
+		player[0].items.weapon[REAR_WEAPON].id = 37;   // NortShip Spreader
+		shipGr = 1;
+	}
+	if (wasm_take_skip() && !isNetworkGame && !superTyrian && superArcadeMode == SA_NONE)
+	{
+		levelTimer = true;
+		levelTimerCountdown = 0;
+		endLevel = true;
+		levelEnd = 40;
+	}
+}
+#endif
 
 void JE_mainKeyboardInput(void)
 {

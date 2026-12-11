@@ -8,7 +8,9 @@
 #include "web_host.h"
 
 #include "config.h"
+#include "helptext.h"
 #include "palette.h"
+#include "params.h"
 #include "player.h"
 #include "video.h"
 
@@ -151,6 +153,33 @@ EMSCRIPTEN_KEEPALIVE void wasm_keys_reset(void)
 	saveConfiguration();
 }
 
+/* Detail Level (1 Low .. 4 Pentium) and Game Speed (1 Slug Mode .. 4 Normal, 5 Turbo) of the in-level menu, for the page's Game section: set as that menu does */
+EMSCRIPTEN_KEEPALIVE int wasm_detail(void) { return processorType; }
+EMSCRIPTEN_KEEPALIVE int wasm_speed(void)  { return gameSpeed; }
+
+static void apply_detail_and_speed(void)
+{
+	JE_initProcessorType();
+	JE_setNewGameSpeed();
+	saveConfiguration();
+}
+
+EMSCRIPTEN_KEEPALIVE void wasm_set_detail(int level)
+{
+	if (level < 1 || level > 4)
+		return;
+	processorType = (JE_byte)level;
+	apply_detail_and_speed();
+}
+
+EMSCRIPTEN_KEEPALIVE void wasm_set_speed(int speed)
+{
+	if (speed < 1 || speed > 5)
+		return;
+	gameSpeed = (JE_byte)speed;
+	apply_detail_and_speed();
+}
+
 /* the page's Export data: the settings and the saved games as they are now, written to their files */
 EMSCRIPTEN_KEEPALIVE void wasm_save(void)
 {
@@ -163,6 +192,61 @@ EMSCRIPTEN_KEEPALIVE int wasm_ship(void)
 {
 	return (int)(((unsigned)player[0].y << 16) | ((unsigned)player[0].x & 0xFFFF));
 }
+
+/* ---- the page's Game section: secret modes, cheats and easter eggs --------------------------------------------------------------------- */
+
+static int request, titled;
+static Uint32 titled_at;
+static int god, nort, skip, all_difficulties;
+
+EMSCRIPTEN_KEEPALIVE void wasm_request(int code)
+{
+	if (code >= 1 && code <= 10)
+		request = code;
+}
+
+EMSCRIPTEN_KEEPALIVE int wasm_at_title(void) { return titled && SDL_GetTicks() - titled_at < 250; }
+
+void wasm_title_frame(void)
+{
+	titled = 1;
+	titled_at = SDL_GetTicks();
+}
+
+int wasm_requested(void) { return request; }
+
+int wasm_take_request(void)
+{
+	const int taken = request;
+	request = 0;
+	return taken;
+}
+
+EMSCRIPTEN_KEEPALIVE void wasm_set_god(int on)
+{
+	if (god && !on)
+		youAreCheating = false;
+	god = on != 0;
+}
+int wasm_god(void) { return god; }
+
+EMSCRIPTEN_KEEPALIVE void wasm_set_rich(int on) { richMode = on != 0; }                /* a new full game starts with a million (params.c: --loot) */
+EMSCRIPTEN_KEEPALIVE void wasm_set_all_difficulties(int on) { all_difficulties = on != 0; }
+int wasm_all_difficulties(void) { return all_difficulties; }
+
+/* Game, Easter eggs, Christmas On: the game's Christmas without its question (read as the game starts, with --xmas) */
+static int christmas_chosen;
+EMSCRIPTEN_KEEPALIVE void wasm_set_christmas(int on) { christmas_chosen = on != 0; }
+int wasm_christmas_chosen(void) { return christmas_chosen; }
+
+EMSCRIPTEN_KEEPALIVE void wasm_nort_ship(void)  { nort = 1; }
+EMSCRIPTEN_KEEPALIVE void wasm_skip_level(void) { skip = 1; }
+int wasm_take_nort(void) { const int taken = nort; nort = 0; return taken; }
+int wasm_take_skip(void) { const int taken = skip; skip = 0; return taken; }
+
+/* the names the game has for its secret ships (1..7) and the words that start them at the title screen (0..8: the ships, Destruct, SuperTyrian) */
+EMSCRIPTEN_KEEPALIVE const char *wasm_ship_name(int i) { return (i >= 1 && i <= 7) ? superShips[i] : ""; }
+EMSCRIPTEN_KEEPALIVE const char *wasm_code_word(int i) { return (i >= 0 && i < HELPTEXT_SPECIALNAME_COUNT) ? specialName[i] : ""; }
 
 /* ---- touch ---------------------------------------------------------------------------------------------------------------------------- */
 

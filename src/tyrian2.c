@@ -48,6 +48,9 @@
 #include "sprite.h"
 #include "vga256d.h"
 #include "video.h"
+#ifdef __EMSCRIPTEN__
+#include "web_host.h"
+#endif
 
 #include <assert.h>
 #include <ctype.h>
@@ -2051,6 +2054,10 @@ draw_player_shot_loop_end:
 		// Ensure gameplay input does not affect pause or menu.
 		mouseClearInput();
 
+#ifdef __EMSCRIPTEN__
+		wasm_cheats_frame();
+#endif
+
 		if (keyboardHasInput())
 		{
 			// Pause, menu, and cheats are triggered on keysactive, so this is fine.
@@ -3291,6 +3298,12 @@ bool titleScreen(void)
 
 		while (true)
 		{
+#ifdef __EMSCRIPTEN__
+			wasm_title_frame();
+			if (wasm_requested())
+				break;
+
+#endif
 			// Play demo after idle for 30 seconds.
 			if (SDL_GetTicks() - idleStartTick > 30000)
 			{
@@ -3307,6 +3320,40 @@ bool titleScreen(void)
 
 			setFrameCount(1);
 		}
+
+#ifdef __EMSCRIPTEN__
+		// what the page's Game section asked for, as if its word had been typed
+		const int request = wasm_take_request();
+		if (request == SA_DESTRUCT)
+		{
+			fade_black(10);
+
+			loadDestruct = true;
+			return true;
+		}
+		else if (request >= SA_ENGAGE)
+		{
+			JE_playSampleNum(V_DATA_CUBE);
+
+			JE_whoa();
+			set_colors((SDL_Color) { 0, 0, 0 }, 0, 255);
+
+			keysactive[SDL_SCANCODE_SCROLLLOCK] = request > SA_ENGAGE;  // the easier SuperTyrian is the one with Scroll Lock held
+			newSuperTyrianGame();
+			keysactive[SDL_SCANCODE_SCROLLLOCK] = false;
+			return true;
+		}
+		else if (request != 0)
+		{
+			fade_black(10);
+
+			if (newSuperArcadeGame(request - 1))
+				return true;
+
+			restart = true;
+			continue;
+		}
+#endif
 
 		// Handle interaction.
 
