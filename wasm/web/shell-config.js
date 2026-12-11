@@ -36,6 +36,30 @@ const keyName = (key) => {
   return code ? NAMES[code] || code.replace(/^(Key|Digit)/, '').replace(/^Numpad(.+)/, 'Num $1') : `key ${key}`;
 };
 
+// what the title screen can be asked to start (wasm_request): the codes are the game's own order of the words typed there
+const DESTRUCT = 8, SUPERTYRIAN = 9, SUPERTYRIAN_EASIER = 10;
+const CHRISTMAS = {
+  ask: ['Ask in December', 'As the game does: in December it asks whether to activate Christmas.'],
+  on: ['On', 'The Christmas ships, enemies and sounds, without the question, all year.'],
+  off: ['Off', 'Never, and no question.'],
+};
+
+// Detail Level and Game Speed of the game's in-level menu: its own numbers and names
+const DETAIL = [
+  [1, 'Low', 'No second background layer, no see-through explosions and no score on the screen.'],
+  [2, 'Normal', 'The whole picture, with some of the effects that levels have.'],
+  [3, 'High', 'More of the effects that levels have.'],
+  [4, 'Pentium', 'All of the effects, the colour filters of the levels and a see-through second background. The default.'],
+];
+const SPEEDS = [
+  [1, 'Slug Mode', 'The slowest.'],
+  [2, 'Slower', 'Slower than Slow.'],
+  [3, 'Slow', 'A little slower than the game\'s own pace.'],
+  [4, 'Normal', 'The game\'s own pace. The default.'],
+  [5, 'Turbo', 'Faster than the game\'s own pace.'],
+];
+const nameOf = (list, n) => (list.find(([value]) => value === n) || [0, n === 6 ? 'Wild' : ''])[1];      // 6: the hidden level (W in the game's menu)
+
 const FILES = ['opentyrian.cfg', 'tyrian.cfg', 'tyrian.sav'];
 const WHAT = { 'opentyrian.cfg': 'the keys and other settings', 'tyrian.cfg': 'the game\'s settings, as the DOS game keeps them', 'tyrian.sav': 'saved games and high scores' };
 const SAVE_SIZE = 2502;                                    // tyrian.sav: SAVE_FILE_SIZE + 4 of src/config.c, the same as the DOS game's
@@ -85,11 +109,101 @@ export function tyrianShell(game) {
     apply: (parts) => game.importFiles(parts),
   };
 
+  // a row that starts something from the title screen: at once when the game is there, else the page restarts into it, after a second click
+  const playRow = (d, ui, label, code, help) => {
+    const asking = `play:${code}`;
+    d.push({
+      kind: 'action', label, help,
+      act: () => {
+        if (game.play(code)) { ui.disarm(); ui.closePanel(false); return; }
+        if (ui.armed() !== asking) { ui.arm(asking); return; }
+        ui.disarm();
+        game.restartInto(code);
+      },
+    });
+    if (ui.armed() === asking) d.push({ kind: 'note', label: `The game is not at its title screen: click ${label} again to restart straight into it. What is not saved is lost.` });
+  };
+  const toggle = (label, on, help, set, ui) => ({ kind: 'toggle', label, value: on ? 'On' : 'Off', help, act: () => { set(!on); ui.render(); } });
+  const waiting = (d) => { d.push({ kind: 'note', info: true, label: 'The game has not started yet.' }); return d; };
+
+  // one of the game's settings with a few named values, as a list of its own
+  const choices = (list, get, set) => (d, ui) => {
+    if (!game.running()) return waiting(d);
+    const now = get();
+    for (const [value, label, help] of list) d.push({ kind: 'opt', label, help, checked: value === now, act: () => { set(value); ui.render(); } });
+    return d;
+  };
+
+  const describeGame = (d, ui) => {
+    if (game.running()) {
+      d.push(ui.goRow('Detail Level', 'detail', nameOf(DETAIL, game.detail()), 'How much of the picture the game draws. Works at once.'));
+      d.push(ui.goRow('Game Speed', 'speed', nameOf(SPEEDS, game.speed()), 'How fast the game runs. Works at once.'));
+      d.push({ kind: 'sep' });
+    }
+    playRow(d, ui, 'Destruct', DESTRUCT, 'The game hidden in Tyrian, in the manner of Scorched Earth: two sides on a landscape that the shots dig away, aim and power against each other. You are the right side; the computer takes the left (F10 changes that). '
+      + 'Arrows aim and set the power, Enter fires, \\ takes the next unit, Page Up and Page Down change its weapon, F1 shows the help and Esc leaves. It needs a keyboard.');
+    d.push({ kind: 'sep' });
+    const cheats = [game.god() && 'God mode', game.rich() && 'Rich'].filter(Boolean);
+    d.push(ui.goRow('Cheats', 'cheats', cheats.length ? `${cheats.join(' + ')} on` : 'all off', 'God mode, a rich new game, the Nort Ship and winning a level.'));
+    d.push(ui.goRow('Easter eggs', 'eggs', '', 'The secret ships, SuperTyrian, the hidden difficulty levels and Christmas.'));
+    d.push({ kind: 'sep' });
+    d.push(ui.goRow('Saved Data', 'saved', '', 'Your saved games and settings: export them, bring them in, or delete them.'));
+    return d;
+  };
+
+  const describeCheats = (d, ui) => {
+    d.push(toggle('God mode', game.god(), 'The game\'s own cheat (F2, F3 and F6 together in a level): the ship is not destroyed, and the screen says "Cheaters always prosper." Works at once. The game does not allow it in SuperTyrian.', game.setGod, ui));
+    d.push(toggle('Rich new game', game.rich(), 'A new 1 Player Full Game starts with 1,000,000 credits (the game\'s --loot option). Works for the next new game.', game.setRich, ui));
+    d.push({ kind: 'sep' });
+    const flying = game.flying();
+    d.push({ kind: 'action', label: 'Nort Ship', disabled: !flying, help: 'In a level: your ship becomes the Nort Ship, with its guns and its special weapon (the game\'s own key combination).', act: () => { game.nortShip(); ui.closePanel(false); } });
+    d.push({ kind: 'action', label: 'Win this level', disabled: !flying, help: 'In a level: it ends as won (the game\'s own key combination, which the secret ships and SuperTyrian do not allow).', act: () => { game.skipLevel(); ui.closePanel(false); } });
+    if (!flying) d.push({ kind: 'note', info: true, label: 'Nort Ship and Win this level work while a level is flown.' });
+    return d;
+  };
+
+  const describeEggs = (d, ui) => {
+    if (!game.running()) return waiting(d);
+    d.push({ kind: 'grp', label: 'Secret ships' });
+    for (let i = 1; i <= 7; i++) {
+      playRow(d, ui, game.shipName(i), i, `A super arcade game with a ship of its own: choose an episode and a difficulty. In the game itself: type ${game.codeWord(i - 1)} at the title screen.`);
+    }
+    d.push({ kind: 'sep' });
+    playRow(d, ui, 'SuperTyrian', SUPERTYRIAN, `The hardest game there is: Lord of the Game, the Stalker 21.126, no cheats. In the game itself: type ${game.codeWord(8)} at the title screen.`);
+    playRow(d, ui, 'SuperTyrian, easier', SUPERTYRIAN_EASIER, 'SuperTyrian on the Suicide level instead (in the game itself: with Scroll Lock held).');
+    d.push({ kind: 'sep' });
+    d.push(toggle('All difficulty levels', game.difficulties(), 'The difficulty screen shows the three hidden levels as well (in the game itself they are unlocked by keys pressed there). Works the next time the screen opens.', game.setDifficulties, ui));
+    d.push(ui.goRow('Christmas', 'christmas', CHRISTMAS[game.christmas()][0], 'The game\'s Christmas mode.'));
+    return d;
+  };
+
+  const describeChristmas = (d, ui) => {
+    const now = game.christmas();
+    for (const [value, [label, help]] of Object.entries(CHRISTMAS)) d.push({ kind: 'opt', label, help, checked: value === now, act: () => { game.setChristmas(value); ui.render(); } });
+    if (now !== game.christmasRunning()) {
+      d.push({ kind: 'note', label: 'The game decides this when it starts, so restart it to use the change.' });
+      ui.restartRow(d, 'Restarts the game now. What is not saved is lost.');
+    }
+    return d;
+  };
+
   const menu = {
+    icons: {
+      'Detail Level': 'sparkles', 'Game Speed': 'gauge', Destruct: 'bomb', Cheats: 'sparkles', 'Easter eggs': 'egg', 'God mode': 'shield', 'Rich new game': 'sparkles', 'Nort Ship': 'jet', 'Win this level': 'ffwd',
+      SuperTyrian: 'target', 'SuperTyrian, easier': 'target', 'All difficulty levels': 'gauge', Christmas: 'ghost',
+    },
     game: {
       value: () => '',
-      help: 'Your saved games and settings: export them, bring them in, or delete them.',
-      rows: (d, ui) => ui.dataRows(d),
+      help: 'Detail level, game speed, Destruct, cheats, easter eggs and your saved games.',
+      rows: describeGame,
+    },
+    views: {
+      detail: choices(DETAIL, () => game.detail(), (n) => game.setDetail(n)),
+      speed: choices(SPEEDS, () => game.speed(), (n) => game.setSpeed(n)),
+      cheats: describeCheats,
+      eggs: describeEggs,
+      christmas: describeChristmas,
+      saved: (d, ui) => { ui.dataRows(d); return d; },
     },
     howTo: {
       keyboard({ keysOf, cluster, row }) {
@@ -98,7 +212,12 @@ export function tyrianShell(game) {
       },
       more: ({ capCode, row }) => '<section class="how-sec"><h3>While you play</h3><ul class="how-keys">'
         + row(capCode('Escape', 'Esc'), 'The game\'s menu') + row(capCode('KeyP', 'P'), 'Pause') + '</ul>'
-        + '<p class="how-note">The mouse steers the ship as well as the keys: the left button fires, the right one fires the left sidekick and the middle one the right.</p></section>',
+        + '<p class="how-note">The mouse steers the ship as well as the keys: the left button fires, the right one fires the left sidekick and the middle one the right.</p></section>'
+        + '<section class="how-sec"><h3>Destruct</h3><ul class="how-keys">'
+        + row(`${capCode('ArrowLeft', 'Left')}${capCode('ArrowRight', 'Right')}`, 'Aim') + row(`${capCode('ArrowUp', 'Up')}${capCode('ArrowDown', 'Down')}`, 'Power')
+        + row(capCode('Enter', 'Enter'), 'Fire') + row(capCode('Backslash', '\\'), 'Next unit') + row(`${capCode('PageUp', 'Page Up')}${capCode('PageDown', 'Page Down')}`, 'Weapon')
+        + row(capCode('F10', 'F10'), 'The left side: the computer or a second player') + '</ul>'
+        + '<p class="how-note">Destruct is in the settings under Game.</p></section>',
     },
   };
 

@@ -30,6 +30,9 @@
 #include "picload.h"
 #include "sprite.h"
 #include "video.h"
+#ifdef __EMSCRIPTEN__
+#include "web_host.h"
+#endif
 
 char episode_name[6][31];
 char difficulty_name[7][21];
@@ -409,6 +412,10 @@ bool difficultySelect(void)
 
 	const size_t menuItemsCount = COUNTOF(difficulty_name) - 1;
 	size_t menuItemsVisibleCount = menuItemsCount - 3;
+#ifdef __EMSCRIPTEN__
+	if (wasm_all_difficulties())
+		menuItemsVisibleCount = menuItemsCount;
+#endif
 	size_t selectedIndex = 1;
 	size_t lordProgress = 0;
 

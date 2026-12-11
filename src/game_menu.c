@@ -65,6 +65,11 @@ enum
 	MENU_SUPER_TYRIAN    = 13,
 };
 
+#ifdef __EMSCRIPTEN__
+// the browser build's Options has Graphics between Keyboard and Done (rows are numbered from 2)
+enum { OPTIONS_GRAPHICS = 8, OPTIONS_DONE = 9 };
+#endif
+
 /*** Structs ***/
 struct cube_struct
 {
@@ -114,6 +119,35 @@ static const uint cube_line_chars = sizeof(*cube->text) - 1;
 static const uint cube_line_width = 150;
 
 /*** Functions ***/
+#ifdef __EMSCRIPTEN__
+// puts the row into the game's own texts of the menu: "Done" moves down one
+static void add_graphics_row(void)
+{
+	char (*const text)[sizeof menuInt[0][0]] = menuInt[MENU_OPTIONS + 1];  // [0] the header, then the rows
+
+	if (strcmp(text[OPTIONS_GRAPHICS - 1], "Graphics") != 0)
+	{
+		strcpy(text[OPTIONS_DONE - 1], text[OPTIONS_GRAPHICS - 1]);
+		strcpy(text[OPTIONS_GRAPHICS - 1], "Graphics");
+	}
+
+	menuChoices[MENU_OPTIONS] = OPTIONS_DONE;
+}
+
+// Options, Graphics: the title screen's Setup, Graphics, and then this menu's picture again, faded in as after the help
+static void open_graphics_menu(void)
+{
+	fade_black(10);
+
+	setupGraphicsMenu();
+
+	JE_loadPic(VGAScreen2, 1, false);  // also its palette, into colors
+	curPal = 1;
+	newPal = 0;
+	backFromHelp = true;
+}
+#endif
+
 static Uint8 *playeritem_map(PlayerItems *items, uint i)
 {
 	Uint8 *const map[] =
@@ -166,6 +200,9 @@ void JE_itemScreen(void)
 	VGAScreen = VGAScreenSeg;
 
 	memcpy(menuChoices, menuChoicesDefault, sizeof(menuChoices));
+#ifdef __EMSCRIPTEN__
+	add_graphics_row();
+#endif
 
 	play_song(songBuy);
 
@@ -1585,6 +1622,10 @@ void JE_itemScreen(void)
 
 	} while (!(quit || gameLoaded || jumpSection));
 
+#ifdef __EMSCRIPTEN__
+	saveConfiguration();  // the volumes and keys set in Options, kept in the browser now
+#endif
+
 #ifdef WITH_NETWORK
 	if (!quit && isNetworkGame)
 	{
@@ -2324,6 +2365,11 @@ void JE_drawMainMenuHelpText(void)
 	JE_byte temp;
 
 	temp = curSel[curMenu] - 2;
+#ifdef __EMSCRIPTEN__
+	if (curMenu == MENU_OPTIONS && curSel[curMenu] >= OPTIONS_GRAPHICS)  // the added row, and Done after it
+		snprintf(tempStr, sizeof(tempStr), "%s", curSel[curMenu] == OPTIONS_GRAPHICS ? "Change the graphics settings." : mainMenuHelp[12-1]);
+	else
+#endif
 	if (curMenu == MENU_JOYSTICK_CONFIG) // joystick settings menu help
 	{
 		const int help[16] = { 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 24, 11 };
@@ -2631,7 +2677,14 @@ void JE_menuFunction(JE_byte select)
 		case 7:
 			curMenu = MENU_KEYBOARD_CONFIG;
 			break;
+#ifdef __EMSCRIPTEN__
+		case OPTIONS_GRAPHICS:
+			open_graphics_menu();
+			break;
+		case OPTIONS_DONE:
+#else
 		case 8:
+#endif
 			curMenu = MENU_FULL_GAME;
 			break;
 		}

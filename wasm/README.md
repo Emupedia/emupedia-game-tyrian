@@ -1,5 +1,15 @@
 # Tyrian in the browser
 
+> [!IMPORTANT]
+> ## 🤖 Slopcoded with AI, from start to finish
+>
+> **This whole port was made with AI, from the first line to the last.** The C platform layer that runs the game as WebAssembly, the lines it adds to the game's sources,
+> the web page and its game bar, the audio output, the tools and tests, and every word of this documentation were written by an AI (Claude, through Claude Code), with a
+> human giving the directions and trying out the results. It was **slopcoded**: it was not written by hand and has not had a human code review. It works in the checks it
+> was given (they are described below), but read it with that in mind, and do not take it for the work of the people who made the game or OpenTyrian.
+>
+> **Not AI work:** OpenTyrian (`../src/` as it was) and the Tyrian 2.1 data (`web/data/`).
+
 OpenTyrian compiled to WebAssembly, inside the Emupedia Shell (EmuShell, the `shell/` submodule), with the freeware Tyrian 2.1. The packed site is `docs/`.
 
 ## Building
@@ -19,8 +29,9 @@ node wasm/pack-web.mjs                           # into docs/
 node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: pictures as PNG files, and the sound
 ```
 
-`wasm/tools/page-test.mjs` plays the packed site in a muted Chromium, and `wasm/tools/bar-test.mjs` the game bar's parts (keys, How to play, export and import,
-touch); run them on a desktop of their own so that their windows do not take the focus.
+`wasm/tools/page-test.mjs` plays the packed site in a muted Chromium, `wasm/tools/bar-test.mjs` the game bar's parts (keys, How to play, export and import, touch)
+and `wasm/tools/menus-test.mjs` Detail Level and Game Speed in the bar and in the game's menus; run them on a desktop of their own so that their windows do not take
+the focus.
 
 ## How it works
 
@@ -35,11 +46,22 @@ touch); run them on a desktop of their own so that their windows do not take the
 
 - **Controls, Redefine keyboard keys** changes the game's own keys at once, also in a level (`wasm_key_bind`); the game keeps one key an action, in
   `opentyrian.cfg`, which its own Setup menu changes too.
-- **Game** exports and imports `tyrian.sav`, `tyrian.cfg` and `opentyrian.cfg` (the save and settings of the DOS game are the same formats), and deletes them.
+- **Game** has **Detail Level** and **Game Speed**, the two settings of the game's in-level menu; **Destruct**, the artillery game hidden in Tyrian; **Cheats** (God mode, a rich new game, the Nort Ship, winning a level); **Easter eggs** (the seven
+  secret ships, SuperTyrian, the hidden difficulty levels, Christmas); and **Saved Data**, which exports, imports and deletes `tyrian.sav`, `tyrian.cfg` and
+  `opentyrian.cfg` (the save and settings of the DOS game are the same formats). What starts from the title screen starts at once there; elsewhere the page asks
+  and restarts into it. `wasm/tools/eggs-test.mjs` tries each of them.
 - **Touch:** a joystick under the thumb in a level (it moves the ship as the mouse does, in `mainint.c`), Auto, Mode (the rear weapon), Side (both sidekicks) and Fire;
   in the menus a finger is the mouse, and a keyboard comes up where a name is typed.
 
+## The game's own menus
+
+Different here from OpenTyrian:
+
+- **Detail Level** starts at **Pentium** (OpenTyrian starts at High). A browser that kept High from before is given Pentium once.
+- **Setup, Graphics** has Detail Level too, and the campaign's **Options** has **Graphics**, which is that same menu.
+- Settings are written when a menu is left, not only when the game is quit: a page is seldom left that way.
+
 ## Not yet
 
-Frames between the game's own steps with the sub-pixel scroll. Network play does not exist in a browser. The game's own graphics settings (its scalers, fullscreen)
-change nothing here: the shell's Video settings do that.
+Frames between the game's own steps with the sub-pixel scroll. Network play does not exist in a browser. The game's own Display, Scaler and Scaling Mode change nothing
+here: the shell's Video settings do that.

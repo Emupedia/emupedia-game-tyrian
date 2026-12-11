@@ -1,5 +1,14 @@
 # OpenTyrian
 
+> [!IMPORTANT]
+> ## 🤖 Slopcoded with AI, from start to finish
+>
+> **The browser port in [`wasm/`](wasm/) (OpenTyrian compiled to WebAssembly, with the lines it adds to `src/`, its web page, tools, tests and documentation) was made with AI
+> from the first line to the last.** It was written by an AI (Claude, through Claude Code), with a human giving the directions and trying out the results: it is *slopcoded*, not
+> written by hand, and has not had a human code review. See [`wasm/README.md`](wasm/README.md).
+>
+> **Not AI work:** OpenTyrian itself, which is described below, and the Tyrian 2.1 data in `wasm/web/data/`.
+
 <img src="linux/icons/tyrian-128.png" width="128" height="128" align="right" alt="OpenTyrian icon">
 
 OpenTyrian is an open-source port of the DOS game Tyrian.

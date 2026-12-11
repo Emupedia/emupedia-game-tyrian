@@ -57,5 +57,8 @@ extern const char *opentyrian_str;
 extern const char *opentyrian_version;
 
 void setupMenu(void);
+#ifdef __EMSCRIPTEN__
+void setupGraphicsMenu(void);
+#endif
 
 #endif /* OPENTYR_H */
