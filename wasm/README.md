@@ -30,8 +30,8 @@ node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: picture
 ```
 
 `wasm/tools/page-test.mjs` plays the packed site in a muted Chromium, `wasm/tools/bar-test.mjs` the game bar's parts (keys, How to play, export and import, touch)
-and `wasm/tools/menus-test.mjs` Detail Level and Game Speed in the bar and in the game's menus; run them on a desktop of their own so that their windows do not take
-the focus.
+`wasm/tools/menus-test.mjs` Detail Level and Game Speed in the bar and in the game's menus, and `wasm/tools/saves-test.mjs` the saved games the bar lists; run them
+on a desktop of their own so that their windows do not take the focus.
 
 ## How it works
 
@@ -47,9 +47,9 @@ the focus.
 - **Controls, Redefine keyboard keys** changes the game's own keys at once, also in a level (`wasm_key_bind`); the game keeps one key an action, in
   `opentyrian.cfg`, which its own Setup menu changes too.
 - **Game** has **Detail Level** and **Game Speed**, the two settings of the game's in-level menu; **Destruct**, the artillery game hidden in Tyrian; **Cheats** (God mode, a rich new game, the Nort Ship, winning a level); **Easter eggs** (the seven
-  secret ships, SuperTyrian, the hidden difficulty levels, Christmas); and **Saved Data**, which exports, imports and deletes `tyrian.sav`, `tyrian.cfg` and
-  `opentyrian.cfg` (the save and settings of the DOS game are the same formats). What starts from the title screen starts at once there; elsewhere the page asks
-  and restarts into it. `wasm/tools/eggs-test.mjs` tries each of them.
+  secret ships, SuperTyrian, the hidden difficulty levels, Christmas); and **Saved Data**, which lists the saved games as the game's Load Game does, and exports,
+  imports and deletes `tyrian.sav`, `tyrian.cfg` and `opentyrian.cfg` (the save and settings of the DOS game are the same formats). What starts from the title
+  screen starts at once there; elsewhere the page asks and restarts into it. `wasm/tools/eggs-test.mjs` tries each of them.
 - **Touch:** a joystick under the thumb in a level (it moves the ship as the mouse does, in `mainint.c`), Auto, Mode (the rear weapon), Side (both sidekicks) and Fire;
   in the menus a finger is the mouse, and a keyboard comes up where a name is typed.
 
