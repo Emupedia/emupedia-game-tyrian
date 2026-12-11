@@ -30,8 +30,8 @@ node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: picture
 ```
 
 `wasm/tools/page-test.mjs` plays the packed site in a muted Chromium, `wasm/tools/bar-test.mjs` the game bar's parts (keys, How to play, export and import, touch)
-`wasm/tools/menus-test.mjs` Detail Level and Game Speed in the bar and in the game's menus, and `wasm/tools/saves-test.mjs` the saved games the bar lists; run them
-on a desktop of their own so that their windows do not take the focus.
+`wasm/tools/menus-test.mjs` Detail Level and Game Speed in the bar and in the game's menus, `wasm/tools/saves-test.mjs` the saved games the bar lists and
+`wasm/tools/sound-test.mjs` the volumes; run them on a desktop of their own so that their windows do not take the focus.
 
 ## How it works
 
@@ -44,6 +44,7 @@ on a desktop of their own so that their windows do not take the focus.
 
 ## The game bar
 
+- **Sound** has the shell's Master and, under it, the game's own **Music** and **Sound FX** volumes: the same settings as in its menus, in both directions.
 - **Controls, Redefine keyboard keys** changes the game's own keys at once, also in a level (`wasm_key_bind`); the game keeps one key an action, in
   `opentyrian.cfg`, which its own Setup menu changes too.
 - **Game** has **Detail Level** and **Game Speed**, the two settings of the game's in-level menu; **Destruct**, the artillery game hidden in Tyrian; **Cheats** (God mode, a rich new game, the Nort Ship, winning a level); **Easter eggs** (the seven

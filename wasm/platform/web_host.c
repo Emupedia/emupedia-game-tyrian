@@ -9,6 +9,8 @@
 
 #include "config.h"
 #include "helptext.h"
+#include "loudness.h"
+#include "nortsong.h"
 #include "opentyr.h"
 #include "palette.h"
 #include "params.h"
@@ -180,6 +182,16 @@ EMSCRIPTEN_KEEPALIVE void wasm_set_speed(int speed)
 		return;
 	gameSpeed = (JE_byte)speed;
 	apply_detail_and_speed();
+}
+
+/* the game's two volumes (Music Volume and Sound Volume of its menus), 0..255, for the page's Sound section: 0 is the music, 1 the effects */
+EMSCRIPTEN_KEEPALIVE int wasm_volume(int effects) { return effects ? fxVolume : tyrMusicVolume; }
+
+EMSCRIPTEN_KEEPALIVE void wasm_set_volume(int effects, int volume)
+{
+	*(effects ? &fxVolume : &tyrMusicVolume) = (JE_word)MIN(MAX(0, volume), 255);
+	set_volume(tyrMusicVolume, fxVolume);
+	saveConfiguration();
 }
 
 /* the page's Export data: the settings and the saved games as they are now, written to their files */

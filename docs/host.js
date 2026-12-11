@@ -1,7 +1,8 @@
 // Tyrian in the browser: loads the module and the game data, keeps saved games and settings in the browser, and puts the Emupedia Shell (EmuShell) around it.
 
 import { createShell } from './shell/shell.js';
-import { tyrianShell } from './shell-config.js';
+import { bindVolumes } from './shell/volumes.js';
+import { tyrianShell, tyrianVolumes } from './shell-config.js';
 import { Sound } from './audio.js';
 
 const SAVES = '/emupedia-tyrian';                    // also the name of the IndexedDB database: every Emupedia game on this site has its own
@@ -46,6 +47,9 @@ const game = {
   codeWord: (i) => cstr(M._wasm_code_word(i)),
   detail: () => M._wasm_detail(), setDetail: (n) => M._wasm_set_detail(n),
   speed: () => M._wasm_speed(), setSpeed: (n) => M._wasm_set_speed(n),
+  // the music (0) and the effects (1): percent here, 0..255 in the game
+  volume: (effects) => (M && shell.running ? Math.round(M._wasm_volume(effects) / 2.55) : null),
+  setVolume: (effects, percent) => { if (M && shell.running) M._wasm_set_volume(effects, Math.round(percent * 2.55)); },
   nortShip: () => { M._wasm_nort_ship(); shell.el.canvas.focus(); },
   skipLevel: () => { M._wasm_skip_level(); shell.el.canvas.focus(); },
   god: god.get, setGod: god.set,
@@ -106,7 +110,10 @@ const fetchBytes = async (url) => {
   return new Uint8Array(await r.arrayBuffer());
 };
 
+let volumes;                                              // the Sound section's Music and Sound FX, which follow the game's own sliders
+
 function ended(code) {
+  volumes?.stop();
   shell.stop();
   sound?.stop();
   shell.showEnd(code === 0 ? 'Game ended' : `Game ended (exit code ${code})`, '');
@@ -181,6 +188,10 @@ async function boot() {
     shell.stop();
     shell.showEnd('The game stopped unexpectedly', String((e && e.message) || e));
   });
+
+  // the game has read its settings by now: show its volumes, and keep up with its own menus
+  volumes = bindVolumes(tyrianVolumes(game), document, { watch: 250 });
+  volumes.start();
 }
 
 boot().catch((e) => {
