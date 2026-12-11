@@ -27,6 +27,10 @@ typedef JE_byte JE_MenuChoiceType[MENU_MAX];
 JE_longint JE_cashLeft(void);
 void JE_itemScreen(void);
 
+#ifdef __EMSCRIPTEN__
+void JE_joysticksChanged(void);
+#endif
+
 void load_cubes(void);
 bool load_cube(int cube_slot, int cube_index);
 

@@ -83,6 +83,15 @@ struct cube_struct
 /*** Globals ***/
 static int joystick_config = 0; // which joystick is being configured in menu
 
+#ifdef __EMSCRIPTEN__
+// a gamepad came or went (joystick.c): the Joystick screen may not point past the last one
+void JE_joysticksChanged(void)
+{
+	if (joystick_config >= joysticks)
+		joystick_config = 0;
+}
+#endif
+
 static JE_word yLoc;
 static JE_shortint yChg;
 static int newPal, curPal, oldPal;

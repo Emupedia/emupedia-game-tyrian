@@ -20,6 +20,9 @@
 
 #include "episodes.h"
 #include "file.h"
+#ifdef __EMSCRIPTEN__
+#include "joystick.h"
+#endif
 #include "logging.h"
 #include "loudness.h"
 #include "memreader.h"
@@ -309,13 +312,20 @@ static void loadOpenTyrianConfig(void)
 static void saveOpenTyrianConfig(void)
 {
 	Config *config = &opentyrian_config;
-	
+
 	ConfigSection *section;
-	
+
+#ifdef __EMSCRIPTEN__
+	// the gamepads' settings are kept as the game is quit, and a page is seldom left that way: keep them with the rest
+	for (int j = 0; j < joysticks; ++j)
+		if (joystick[j].handle != NULL)
+			save_joystick_assignments(config, j);
+#endif
+
 	section = config_find_or_add_section(config, "video", NULL);
 	if (section == NULL)
 		exit(EXIT_FAILURE);  // out of memory
-	
+
 	config_set_int_option(section, "fullscreen", fullscreen_display);
 	
 	config_set_string_option(section, "scaler", scalers[scaler].name);

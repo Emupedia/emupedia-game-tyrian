@@ -61,6 +61,13 @@ const game = {
   binding: (action) => (M ? M._wasm_key_binding(action) : 0),
   bind: (action, code) => M._wasm_key_bind(action, code),
   resetKeys: () => M._wasm_keys_reset(),
+  // the gamepads, for Controls, Gamepad controls (gamepad-rows.js): the settings of the game's Joystick screen
+  pads: () => (M && shell.running ? Array.from({ length: M._wasm_joy_count() }, (_, j) => cstr(M._wasm_joy_name(j))) : []),
+  padOption: (j, i) => M._wasm_joy_option(j, i), setPadOption: (j, i, value) => M._wasm_joy_set_option(j, i, value),
+  padAssigned: (j, action) => cstr(M._wasm_joy_assigned(j, action)),
+  padAssign: (j, action, type, num, negative) => M._wasm_joy_assign(j, action, type, num, negative ? 1 : 0),
+  padReset: (j) => M._wasm_joy_reset(j),
+  padMute: (on) => M?._wasm_joy_mute(on ? 1 : 0),
   // the saved games, from the list the game's Load Game shows: slots 1-11 one player, 12-22 two players; 11 and 22 are the game's own LAST LEVEL
   saves() {
     if (!M || !shell.running) return [];

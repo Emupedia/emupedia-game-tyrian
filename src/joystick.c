@@ -26,6 +26,11 @@
 #include "nortsong.h"
 #include "opentyr.h"
 
+#ifdef __EMSCRIPTEN__
+#include "game_menu.h"
+#include "web_host.h"
+#endif
+
 #include <assert.h>
 #include <ctype.h>
 #include <math.h>
@@ -160,7 +165,22 @@ void poll_joystick(int j)
 		return;
 	
 	SDL_JoystickUpdate();
-	
+
+#ifdef __EMSCRIPTEN__
+	// the page is waiting for a button of its own (Gamepad controls in the game bar): the game sees nothing of the pads meanwhile
+	if (wasm_joystick_muted())
+	{
+		memset(joystick[j].analog_direction, 0, sizeof(joystick[j].analog_direction));
+		memset(joystick[j].direction, 0, sizeof(joystick[j].direction));
+		memset(joystick[j].direction_pressed, 0, sizeof(joystick[j].direction_pressed));
+		memset(joystick[j].action, 0, sizeof(joystick[j].action));
+		memset(joystick[j].action_pressed, 0, sizeof(joystick[j].action_pressed));
+		joystick[j].x = joystick[j].y = 0;
+		joystick[j].confirm = joystick[j].cancel = joystick[j].input_pressed = false;
+		return;
+	}
+#endif
+
 	// indicates that a direction/action was pressed since last poll
 	joystick[j].input_pressed = false;
 	
@@ -255,21 +275,9 @@ void push_joysticks_as_keyboard(void)
 	}
 }
 
-// initializes SDL joystick system and loads assignments for joysticks found
-void init_joysticks(void)
+// opens the joysticks there are, and loads assignments for them
+static void open_joysticks(void)
 {
-	if (ignore_joystick)
-		return;
-	
-	if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) != 0)
-	{
-		logWarn("Failed to initialize SDL joystick: %s", SDL_GetError());
-		ignore_joystick = true;
-		return;
-	}
-	
-	SDL_JoystickEventState(SDL_IGNORE);
-	
 	joysticks = SDL_NumJoysticks();
 	joystick = malloc(joysticks * sizeof(*joystick));
 	
@@ -295,6 +303,62 @@ void init_joysticks(void)
 		logInfo("No joysticks detected.");
 }
 
+#ifdef __EMSCRIPTEN__
+static bool joysticks_ready = false;
+static int joystick_generation = 0;  // counts the changes, so that a screen that is waiting for a button gives up when the joysticks change
+#endif
+
+// initializes SDL joystick system and loads assignments for joysticks found
+void init_joysticks(void)
+{
+	if (ignore_joystick)
+		return;
+
+	if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) != 0)
+	{
+		logWarn("Failed to initialize SDL joystick: %s", SDL_GetError());
+		ignore_joystick = true;
+		return;
+	}
+
+	SDL_JoystickEventState(SDL_IGNORE);
+
+	open_joysticks();
+
+#ifdef __EMSCRIPTEN__
+	joysticks_ready = true;
+#endif
+}
+
+#ifdef __EMSCRIPTEN__
+// A browser shows a page a gamepad only after one of its buttons is pressed, which is seldom before the game starts: look again whenever one comes or goes
+void rescan_joysticks(void)
+{
+	if (ignore_joystick || !joysticks_ready)
+		return;
+
+	bool changed = SDL_NumJoysticks() != joysticks;
+	for (int j = 0; j < joysticks && !changed; j++)
+		changed = joystick[j].handle != NULL && !SDL_JoystickGetAttached(joystick[j].handle);
+	if (!changed)
+		return;
+
+	for (int j = 0; j < joysticks; j++)
+	{
+		if (joystick[j].handle != NULL)
+		{
+			save_joystick_assignments(&opentyrian_config, j);
+			SDL_JoystickClose(joystick[j].handle);
+		}
+	}
+	free(joystick);
+	open_joysticks();
+
+	++joystick_generation;
+	JE_joysticksChanged();
+}
+#endif
+
 // deinitializes SDL joystick system and saves joystick assignments
 void deinit_joysticks(void)
 {
@@ -313,12 +377,43 @@ void deinit_joysticks(void)
 	free(joystick);
 	
 	SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
+
+#ifdef __EMSCRIPTEN__
+	joysticks_ready = false;
+	joysticks = 0;
+#endif
 }
 
 void reset_joystick_assignments(int j)
 {
 	assert(j < joysticks);
-	
+
+#ifdef __EMSCRIPTEN__
+	// A pad whose layout the browser knows (the "standard" one: 4 axes and 17 buttons) has its D-pad as buttons 13 to 16, and Start and Back for the menu and pause
+	if (SDL_JoystickNumAxes(joystick[j].handle) >= 4 && SDL_JoystickNumButtons(joystick[j].handle) >= 16)
+	{
+		static const char *const standard[10][2] =
+		{
+			{ "AX 2-", "BTN 13" }, { "AX 1+", "BTN 16" }, { "AX 2+", "BTN 14" }, { "AX 1-", "BTN 15" },  // up, right, down, left
+			{ "BTN 1", "BTN 8" },                                                                          // fire: A, right trigger
+			{ "BTN 2", "" },                                                                               // change fire: B
+			{ "BTN 3", "BTN 5" },                                                                          // left sidekick: X, left bumper
+			{ "BTN 4", "BTN 6" },                                                                          // right sidekick: Y, right bumper
+			{ "BTN 10", "" },                                                                              // menu: Start
+			{ "BTN 9", "" },                                                                               // pause: Back
+		};
+
+		for (size_t a = 0; a < COUNTOF(joystick[j].assignment); a++)
+			for (size_t i = 0; i < COUNTOF(joystick[j].assignment[a]); i++)
+				code_to_assignment(&joystick[j].assignment[a][i], standard[a][i]);
+
+		joystick[j].analog = false;
+		joystick[j].sensitivity = 5;
+		joystick[j].threshold = 5;
+		return;
+	}
+#endif
+
 	// defaults: first 2 axes, first hat, first 6 buttons
 	for (uint a = 0; a < COUNTOF(joystick[j].assignment); a++)
 	{
@@ -546,16 +641,25 @@ bool detect_joystick_assignment(int j, Joystick_assignment *assignment)
 		hat[i] = SDL_JoystickGetHat(joystick[j].handle, i);
 	
 	bool detected = false;
-	
+
+#ifdef __EMSCRIPTEN__
+	const int generation = joystick_generation;
+#endif
+
 	while (true)
 	{
 		setFrameCount(1);
-		
+
 		NETWORK_KEEP_ALIVE();
 
 		delayUntilElapsed();
 
 		handleSdlEvents();
+
+#ifdef __EMSCRIPTEN__
+		if (generation != joystick_generation)  // this joystick is not the one that was being listened to
+			break;
+#endif
 
 		for (int i = 0; i < axes; ++i)
 		{
