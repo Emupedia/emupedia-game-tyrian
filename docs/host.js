@@ -17,7 +17,8 @@ const status = (text) => { document.getElementById('loader-status').textContent 
 const USER = `${SAVES}/opentyrian`;                       // where the game keeps its files
 const exists = (path) => M.FS.analyzePath(path).exists;
 // a string of the module (the game's names, in plain ASCII)
-const cstr = (ptr) => { let s = ''; for (let i = ptr; M.HEAPU8[i]; i++) s += String.fromCharCode(M.HEAPU8[i]); return s.trim(); };
+const text = (ptr) => { let s = ''; for (let i = ptr; M.HEAPU8[i]; i++) s += String.fromCharCode(M.HEAPU8[i]); return s; };
+const cstr = (ptr) => text(ptr).trim();
 const PLAY = 'tyrian.play';                               // sessionStorage: what the restarted page starts (Game: Destruct, the secret ships, SuperTyrian)
 let christmasRunning = 'ask';
 // the cheats and easter eggs kept by the page: [its choice's name, the export that sets it]
@@ -56,6 +57,17 @@ const game = {
   binding: (action) => (M ? M._wasm_key_binding(action) : 0),
   bind: (action, code) => M._wasm_key_bind(action, code),
   resetKeys: () => M._wasm_keys_reset(),
+  // the saved games, from the list the game's Load Game shows: slots 1-11 one player, 12-22 two players; 11 and 22 are the game's own LAST LEVEL
+  saves() {
+    if (!M || !shell.running) return [];
+    const out = [];
+    for (let slot = 1; slot <= 22; slot++) {
+      const [name, level, episode, cash, cash2, difficulty] = text(M._wasm_save_slot(slot)).split('\t').map((field) => field.trim());
+      if (level === undefined) continue;                  // an empty slot
+      out.push({ slot, two: slot > 11, auto: slot % 11 === 0, name, level, episode: Number(episode), cash: Number(cash), cash2: Number(cash2), difficulty });
+    }
+    return out;
+  },
   savedFiles() {
     if (!M) return [];
     if (shell.running) M._wasm_save();                    // as they are now, also what the game would only write when it quits

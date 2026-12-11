@@ -147,7 +147,34 @@ export function tyrianShell(game) {
     d.push(ui.goRow('Cheats', 'cheats', cheats.length ? `${cheats.join(' + ')} on` : 'all off', 'God mode, a rich new game, the Nort Ship and winning a level.'));
     d.push(ui.goRow('Easter eggs', 'eggs', '', 'The secret ships, SuperTyrian, the hidden difficulty levels and Christmas.'));
     d.push({ kind: 'sep' });
-    d.push(ui.goRow('Saved Data', 'saved', '', 'Your saved games and settings: export them, bring them in, or delete them.'));
+    const saves = game.saves(), own = saves.filter((s) => !s.auto).length;
+    const summary = own ? `${own} saved ${own === 1 ? 'game' : 'games'}` : saves.length ? 'last level only' : 'no saved games';
+    d.push(ui.goRow('Saved Data', 'saved', game.running() ? summary : '', 'Your saved games and settings: see them, export them, bring them in, or delete them.'));
+    return d;
+  };
+
+  // the Saved Data section: the games saved in this browser, and the buttons that export, import and forget them (the shell's)
+  const saveRow = (save) => {
+    const credits = save.two ? `${save.cash.toLocaleString('en-US')} and ${save.cash2.toLocaleString('en-US')} credits` : `${save.cash.toLocaleString('en-US')} credits`;
+    const where = save.auto ? 'Kept by the game itself as a level starts' : `Slot ${save.two ? save.slot - 11 : save.slot} of Load Game`;
+    return {
+      kind: 'info', label: save.auto ? 'Last level' : save.name || `Slot ${save.two ? save.slot - 11 : save.slot}`, value: `Episode ${save.episode} · ${save.level}`,
+      help: `${where}: ${credits}, ${save.difficulty}. Load it from the title screen with Load Game.`,
+    };
+  };
+  const describeSaved = (d, ui) => {
+    if (!game.running()) waiting(d);
+    else {
+      const saves = game.saves(), one = saves.filter((s) => !s.two), two = saves.filter((s) => s.two);
+      d.push({ kind: 'grp', label: two.length ? 'One player' : 'Game saves' });
+      for (const save of one) d.push(saveRow(save));
+      if (!one.length) d.push({ kind: 'note', info: true, label: 'No saved games yet: the campaign\'s Options has Save Game.' });
+      if (two.length) {
+        d.push({ kind: 'grp', label: 'Two players' });
+        for (const save of two) d.push(saveRow(save));
+      }
+    }
+    ui.dataRows(d);
     return d;
   };
 
@@ -203,7 +230,7 @@ export function tyrianShell(game) {
       cheats: describeCheats,
       eggs: describeEggs,
       christmas: describeChristmas,
-      saved: (d, ui) => { ui.dataRows(d); return d; },
+      saved: describeSaved,
     },
     howTo: {
       keyboard({ keysOf, cluster, row }) {
