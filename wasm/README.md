@@ -23,6 +23,8 @@ node wasm/shell/tools/build-depixel.mjs --out=wasm/build/depixel
 node wasm/pack-web.mjs                           # into docs/
 ```
 
+`docs/404.html` is what GitHub Pages sends for an address that does not exist, so that a wrong or old link opens the game instead of GitHub's error page (the HTTP status stays 404). `pack-web.mjs` writes it from `index.html`, with the lines of `wasm/not-found.mjs` first in its head: Pages serves the file at the address that was asked for, whatever its depth (`/repository/a/b/c/`), and the page's relative addresses would start in the wrong folder, so the lines walk up from that address until a folder answers for `host.js`, make it the `<base>` and put the site's own address in the address bar (the query and the hash stay). `node wasm/tools/not-found-test.mjs` runs the lines against made-up addresses, and checks that `docs/404.html` is what the packer writes.
+
 ## Testing
 
 ```sh

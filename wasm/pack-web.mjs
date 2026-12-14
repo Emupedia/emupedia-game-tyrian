@@ -10,10 +10,12 @@
 //
 // Result: the page (index.html, host.js, ...) and data/ (the freeware Tyrian 2.1, with data/index.json listing it), shell/ (the wasm/shell submodule's web folder)
 // and tyrian/jspi/ and tyrian/asyncify/ with the program.  Every address in the page is relative, so it works from a sub-path.
+// 404.html is what GitHub Pages sends for an address that does not exist: the page itself, with the lines that find the site's root first in its head (wasm/not-found.mjs).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { notFoundPage } from './not-found.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -41,6 +43,7 @@ for (const [from, to] of modules) {
 }
 const data = fs.readdirSync(path.join(out, 'data')).filter((f) => f !== 'index.json').sort();
 fs.writeFileSync(path.join(out, 'data/index.json'), `${JSON.stringify(data.filter((f) => f !== 'LICENSE.txt'))}\n`);
+fs.writeFileSync(path.join(out, '404.html'), notFoundPage(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), 'host.js'));
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 fs.writeFileSync(path.join(out, '.gitattributes'), '# the game data stays byte for byte\ndata/** -text -diff\ntyrian/** -diff\n');
 fs.writeFileSync(path.join(out, '.gitignore'), '# the repository\'s rules would ignore some names of the game data (newsh~.shp)\n!data/*\n');
