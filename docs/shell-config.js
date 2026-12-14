@@ -202,12 +202,19 @@ export function tyrianShell(game) {
 
   const describeEggs = (d, ui) => {
     if (!game.running()) return waiting(d);
+    // the game reads its texts (the names of the secret ships, the code words) after its first question, which in December is "Activate Christmas?": until then they are empty, and
+    // seven rows with no name would be a list that looks empty
+    const typed = (word) => (word ? ` In the game itself: type ${word} at the title screen.` : '');
     d.push({ kind: 'grp', label: 'Secret ships' });
-    for (let i = 1; i <= 7; i++) {
-      playRow(d, ui, game.shipName(i), i, `A super arcade game with a ship of its own: choose an episode and a difficulty. In the game itself: type ${game.codeWord(i - 1)} at the title screen.`);
+    if (game.shipName(1)) {
+      for (let i = 1; i <= 7; i++) {
+        playRow(d, ui, game.shipName(i), i, `A super arcade game with a ship of its own: choose an episode and a difficulty.${typed(game.codeWord(i - 1))}`);
+      }
+    } else {
+      d.push({ kind: 'note', info: true, label: 'The seven secret ships are listed here once the game has got past its first question (in December: the Christmas one).' });
     }
     d.push({ kind: 'sep' });
-    playRow(d, ui, 'SuperTyrian', SUPERTYRIAN, `The hardest game there is: Lord of the Game, the Stalker 21.126, no cheats. In the game itself: type ${game.codeWord(8)} at the title screen.`);
+    playRow(d, ui, 'SuperTyrian', SUPERTYRIAN, `The hardest game there is: Lord of the Game, the Stalker 21.126, no cheats.${typed(game.codeWord(8))}`);
     playRow(d, ui, 'SuperTyrian, easier', SUPERTYRIAN_EASIER, 'SuperTyrian on the Suicide level instead (in the game itself: with Scroll Lock held).');
     d.push({ kind: 'sep' });
     d.push(toggle('All difficulty levels', game.difficulties(), 'The difficulty screen shows the three hidden levels as well (in the game itself they are unlocked by keys pressed there). Works the next time the screen opens.', game.setDifficulties, ui));
