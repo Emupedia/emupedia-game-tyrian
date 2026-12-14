@@ -879,6 +879,8 @@ int main(int argc, char *argv[])
 	JE_loadMainShapeTables(xmas ? "tyrianc.shp" : "tyrian.shp");
 
 #ifdef __EMSCRIPTEN__
+	JE_loadHelpText();  // the page lists the secret ships and their code words, which are in these texts, also while the Christmas question waits
+
 	if (xmas && !wasm_christmas_chosen() && !xmas_prompt())
 #else
 	if (xmas && !xmas_prompt())

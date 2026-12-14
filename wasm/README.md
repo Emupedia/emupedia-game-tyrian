@@ -31,13 +31,14 @@ node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: picture
 
 `wasm/tools/page-test.mjs` plays the packed site in a muted Chromium, `wasm/tools/bar-test.mjs` the game bar's parts (keys, How to play, export and import, touch)
 `wasm/tools/menus-test.mjs` Detail Level and Game Speed in the bar and in the game's menus, `wasm/tools/saves-test.mjs` the saved games the bar lists,
-`wasm/tools/sound-test.mjs` the volumes and `wasm/tools/gamepad-test.mjs` a gamepad (a made-up one); run them on a desktop of their own so that their windows do not
-take the focus.
+`wasm/tools/sound-test.mjs` the volumes, `wasm/tools/gamepad-test.mjs` a gamepad (a made-up one) and `wasm/tools/xmas-ask-test.mjs` the Easter eggs list while the game
+asks about Christmas (with the page's clock in December); run them on a desktop of their own so that their windows do not take the focus.
 
 ## How it works
 
 - `src/` is OpenTyrian's; what differs in the browser is behind `#ifdef __EMSCRIPTEN__`: no window (`video.c`), no audio device (`loudness.c`), input from the page
-  (`keyboard.c`), and a turn for the browser also on a late frame (`nortsong.c`). The native builds are unchanged.
+  (`keyboard.c`), a turn for the browser also on a late frame (`nortsong.c`), and the game's texts read before the Christmas question rather than after it, because the
+  page lists the secret ships and their code words from them (`opentyr.c`). The native builds are unchanged.
 - `platform/web_host.c`: the page reads the 320x200 picture and its palette and sends keys (PC scancodes) and the pointer; they become SDL events.
 - `web/host.js`: loads the program and the data, keeps `opentyrian.cfg`, `tyrian.cfg` and `tyrian.sav` in the browser (IndexedDB `/emupedia-tyrian`), and starts the
   shell. `web/audio.js` and `audio-worklet.js` play what the game's own mixer renders.
