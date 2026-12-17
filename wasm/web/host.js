@@ -119,9 +119,13 @@ const fetchBytes = async (url) => {
 
 let volumes;                                              // the Sound section's Music and Sound FX, which follow the game's own sliders
 
+// The game is over: the page has the mouse back (the shell's stop() does not let go of a captured mouse), as Raptor's does
+const releaseMouse = () => { if (document.pointerLockElement) document.exitPointerLock(); };
+
 function ended(code) {
   volumes?.stop();
   shell.stop();
+  releaseMouse();
   sound?.stop();
   shell.showEnd(code === 0 ? 'Game ended' : `Game ended (exit code ${code})`, '');
 }
@@ -193,6 +197,8 @@ async function boot() {
     if (e && e.name === 'ExitStatus') return;                 // Quit: onExit has said so
     log(String((e && e.stack) || e), true);
     shell.stop();
+    releaseMouse();
+    sound?.stop();
     shell.showEnd('The game stopped unexpectedly', String((e && e.message) || e));
   });
 
