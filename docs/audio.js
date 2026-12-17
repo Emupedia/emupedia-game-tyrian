@@ -17,6 +17,7 @@ export class Sound {
     this.pulls = 0;
     this.peakSeen = 0;
     this.worklet = null;
+    this.stopped = false;
   }
 
   /** Before the game starts: the mixer takes the output's rate. */
@@ -44,7 +45,7 @@ export class Sound {
 
   /** Browsers only let audio start after a click or key press. */
   unlock() {
-    if (this.ctx && this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {});
+    if (this.ctx && !this.stopped && this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {});
   }
 
   applyGain() {
@@ -54,7 +55,7 @@ export class Sound {
   setMuted(m) { this.muted = m; this.applyGain(); }
 
   visibility() {
-    if (!this.ctx) return;
+    if (!this.ctx || this.stopped) return;
     if (document.hidden) this.ctx.suspend().catch(() => {});
     else { this.lastTick = performance.now(); this.ctx.resume().catch(() => {}); }
   }
@@ -82,9 +83,12 @@ export class Sound {
     if (frames > 0) this.render(frames);
   }
 
-  /** The game has exited: stop producing audio. */
+  /** The game has exited: the sound ends for good.  The mixer of a game that has quit still holds its song, so a click, a key or the tab being shown again must not start the output
+   *  (that is what unlock() and visibility() do), and the output is closed, not only suspended. */
   stop() {
+    this.stopped = true;
     clearInterval(this.fallbackTimer);
-    if (this.ctx) this.ctx.suspend().catch(() => {});
+    if (this.node) { this.node.port.onmessage = null; try { this.node.disconnect(); } catch { /* not connected */ } }
+    if (this.ctx) this.ctx.close().catch(() => {});
   }
 }

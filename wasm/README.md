@@ -33,8 +33,8 @@ node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: picture
 
 `wasm/tools/page-test.mjs` plays the packed site in a muted Chromium, `wasm/tools/bar-test.mjs` the game bar's parts (keys, How to play, export and import, touch)
 `wasm/tools/menus-test.mjs` Detail Level and Game Speed in the bar and in the game's menus, `wasm/tools/saves-test.mjs` the saved games the bar lists,
-`wasm/tools/sound-test.mjs` the volumes, `wasm/tools/gamepad-test.mjs` a gamepad (a made-up one) and `wasm/tools/xmas-ask-test.mjs` the Easter eggs list while the game
-asks about Christmas (with the page's clock in December); run them on a desktop of their own so that their windows do not take the focus.
+`wasm/tools/sound-test.mjs` the volumes, `wasm/tools/gamepad-test.mjs` a gamepad (a made-up one), `wasm/tools/xmas-ask-test.mjs` the Easter eggs list while the game
+asks about Christmas (with the page's clock in December) and `wasm/tools/quit-test.mjs` that Quit gives the mouse back and ends the sound for good (the pointer lock is a model in it); run them on a desktop of their own so that their windows do not take the focus.
 
 ## How it works
 
