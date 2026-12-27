@@ -52,7 +52,7 @@ const index = path.join(out, 'index.html');
 fs.writeFileSync(index, versionedPage(fs.readFileSync(index, 'utf8'), pageVersion(out), pageFiles(out).filter((f) => f.endsWith('.js'))));
 fs.writeFileSync(path.join(out, '404.html'), notFoundPage(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), 'host.js'));
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
-fs.writeFileSync(path.join(out, '.gitattributes'), '# the game data stays byte for byte\ndata/** -text -diff\ntyrian/** -diff\n');
+fs.writeFileSync(path.join(out, '.gitattributes'), '# a push that changes this folder publishes the site (.github/workflows/pages.yml)\n# the game data stays byte for byte\ndata/** -text -diff\ntyrian/** -diff\n');
 fs.writeFileSync(path.join(out, '.gitignore'), '# the repository\'s rules would ignore some names of the game data (newsh~.shp)\n!data/*\n');
 // last, over everything above: the version of the engine, under which the page asks for its files (web/engine-files.js), and of the whole site
 fs.writeFileSync(path.join(out, VERSION_FILE), JSON.stringify({ engine: engineVersion(out), site: siteVersion(out) }) + '\n');
