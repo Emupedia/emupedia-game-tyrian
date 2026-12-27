@@ -48,6 +48,8 @@ try {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
+    const requested = [];                                                        // (the engine files of this build, to see that each was asked for under the version of the pack)
+    page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname.includes(`/tyrian/${build}/`)) requested.push(u.pathname.split('/').pop() + u.search); });
     page.on('console', (m) => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(m.text()); });
     const wait = (ms) => page.waitForTimeout(ms);
     const fb = () => page.evaluate(() => { const M = window.__tyrian.module, f = M._wasm_get_fb(); let h = 0; const seen = new Set(); for (let i = 0; i < 64000; i++) { const v = M.HEAPU8[f + i]; h = (h * 31 + v) >>> 0; seen.add(v); } return { hash: h, colours: seen.size, frames: M._wasm_frames() }; });
@@ -110,6 +112,8 @@ try {
       const kept = await names();
       say(written.length > 0 && written.every((n) => kept.includes(n)), `${build}: what the game saved is there after a reload (${written.join(', ') || 'nothing'} -> ${kept.join(', ') || 'nothing'})`);
     }
+    const version = JSON.parse(fs.readFileSync(path.join(root, 'tyrian/version.json'), 'utf8')).engine;
+    say(requested.length >= 2 && requested.every((r) => r.endsWith(`?v=${version}`)) && ['tyrian.js', 'tyrian.wasm'].every((f) => requested.some((r) => r.startsWith(f))), `${build}: every file of the engine is asked for under the version of the pack (${[...new Set(requested)].join(', ')})`);
     say(errors.length === 0, `${build}: no page errors${errors.length ? ': ' + [...new Set(errors)].join(' | ').slice(0, 900) : ''}`);
     await page.close();
   }

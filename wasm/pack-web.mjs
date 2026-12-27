@@ -9,12 +9,13 @@
 //   node wasm/shell/tools/build-depixel.mjs --out=wasm/build/depixel
 //
 // Result: the page (index.html, host.js, ...) and data/ (the freeware Tyrian 2.1, with data/index.json listing it), shell/ (the wasm/shell submodule's web folder)
-// and tyrian/jspi/ and tyrian/asyncify/ with the program.  Every address in the page is relative, so it works from a sub-path.
+// and tyrian/jspi/ and tyrian/asyncify/ with the program, and tyrian/version.json with the versions of the engine and of the site.  Every address in the page is relative, so it works from a sub-path.
 // 404.html is what GitHub Pages sends for an address that does not exist: the page itself, with the lines that find the site's root first in its head (wasm/not-found.mjs).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { engineVersion, siteVersion, VERSION_FILE } from './engine-version.mjs';
 import { notFoundPage } from './not-found.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -47,6 +48,8 @@ fs.writeFileSync(path.join(out, '404.html'), notFoundPage(fs.readFileSync(path.j
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 fs.writeFileSync(path.join(out, '.gitattributes'), '# the game data stays byte for byte\ndata/** -text -diff\ntyrian/** -diff\n');
 fs.writeFileSync(path.join(out, '.gitignore'), '# the repository\'s rules would ignore some names of the game data (newsh~.shp)\n!data/*\n');
+// last, over everything above: the version of the engine, under which the page asks for its files (web/engine-files.js), and of the whole site
+fs.writeFileSync(path.join(out, VERSION_FILE), JSON.stringify({ engine: engineVersion(out), site: siteVersion(out) }) + '\n');
 
 let files = 0, bytes = 0;
 const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { files++; bytes += fs.statSync(p).size; } } };

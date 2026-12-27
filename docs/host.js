@@ -4,6 +4,7 @@ import { createShell } from './shell/shell.js';
 import { bindVolumes } from './shell/volumes.js';
 import { tyrianShell, tyrianVolumes } from './shell-config.js';
 import { Sound } from './audio.js';
+import { loadEngine } from './engine-files.js';
 
 const SAVES = '/emupedia-tyrian';                    // also the name of the IndexedDB database: every Emupedia game on this site has its own
 const query = new URLSearchParams(location.search);
@@ -103,14 +104,6 @@ document.getElementById('control')?.closest('label')?.remove();
 
 const sync = (populate) => new Promise((resolve) => M.FS.syncfs(populate, (error) => { if (error) storageProblem(error); resolve(); }));
 
-const loadScript = (src) => new Promise((resolve, reject) => {
-  const s = document.createElement('script');
-  s.src = src;
-  s.onload = resolve;
-  s.onerror = () => reject(new Error(`could not load ${src}`));
-  document.head.appendChild(s);
-});
-
 const fetchBytes = async (url) => {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
@@ -138,11 +131,11 @@ async function boot() {
     status(`Loading Tyrian… ${++done} of ${names.length} files`);
     return [name, bytes];
   }));
-  await loadScript(`tyrian/${build}/tyrian.js`);
+  const locateFile = await loadEngine(build);        // (every file of the engine under the version of the pack: engine-files.js)
   M = await window.createTyrian({
     print: (t) => log(t),
     printErr: (t) => log(t, true),
-    locateFile: (p) => `tyrian/${build}/${p}`,
+    locateFile,
     onExit: ended,
     preRun: [(m) => { m.ENV.XDG_CONFIG_HOME = SAVES; }],
   });

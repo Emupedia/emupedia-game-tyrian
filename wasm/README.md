@@ -36,6 +36,9 @@ node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: picture
 `wasm/tools/sound-test.mjs` the volumes, `wasm/tools/gamepad-test.mjs` a gamepad (a made-up one), `wasm/tools/xmas-ask-test.mjs` the Easter eggs list while the game
 asks about Christmas (with the page's clock in December) and `wasm/tools/quit-test.mjs` that Quit gives the mouse back and ends the sound for good (the pointer lock is a model in it); run them on a desktop of their own so that their windows do not take the focus.
 
+`node wasm/tools/engine-version-test.mjs` (no browser) checks that the page asks for the engine's files under the version of the pack: `pack-web.mjs` writes `docs/tyrian/version.json`, and the page (`web/engine-files.js`)
+reads it past every cache and adds `?v=` to the script and the `.wasm`, so that a deploy cannot pair an old script with a new engine.
+
 ## How it works
 
 - `src/` is OpenTyrian's; what differs in the browser is behind `#ifdef __EMSCRIPTEN__`: no window (`video.c`), no audio device (`loudness.c`), input from the page
