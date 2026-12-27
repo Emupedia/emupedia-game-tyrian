@@ -5,6 +5,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pageVersion } from '../page-version.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../../docs');
@@ -22,8 +23,10 @@ const { chromium } = createRequire(path.join(home, 'x.js'))('playwright');
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain' };
 const missing = [];
+const scripted = [];                                                      // every script and style sheet asked for (not the engine's), with its query
 const server = http.createServer((req, res) => {                         // served from a sub-path, as GitHub Pages does
   const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (/\.(js|css)$/.test(url) && !url.includes('/tyrian/')) scripted.push(req.url.replace('/game-tyrian/', ''));
   let rel = url.startsWith('/game-tyrian/') ? url.slice('/game-tyrian'.length) : null;
   if (rel === '/') rel = '/index.html';
   const file = rel && path.join(root, rel);
@@ -117,6 +120,8 @@ try {
     say(errors.length === 0, `${build}: no page errors${errors.length ? ': ' + [...new Set(errors)].join(' | ').slice(0, 900) : ''}`);
     await page.close();
   }
+  const page = pageVersion(root), plain = [...new Set(scripted)].filter((r) => !r.endsWith(`?v=${page}`));
+  say(plain.length === 0 && ['host.js', 'audio.js', 'audio-worklet.js', 'shell/shell.js', 'shell/style.css', 'tyrian.css'].every((f) => scripted.includes(`${f}?v=${page}`)), `every script and style sheet is asked for under the version of the page (${new Set(scripted).size} files${plain.length ? ', not so: ' + plain.join(', ') : ''})`);
   say(missing.filter((u) => !u.includes('favicon')).length === 0, `nothing was asked for that is not there${missing.length ? ': ' + [...new Set(missing)].join(', ') : ''}`);
 } finally { await browser.close(); server.close(); }
 console.log(bad ? `${bad} FAILED` : 'ALL OK');

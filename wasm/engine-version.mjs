@@ -6,13 +6,13 @@ import path from 'node:path';
 export const ENGINE_FILES = ['jspi', 'asyncify'].flatMap((build) => ['tyrian.js', 'tyrian.wasm'].map((file) => `tyrian/${build}/${file}`));
 export const VERSION_FILE = 'tyrian/version.json';
 
-const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
+export const filesUnder = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
   .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)).replace(/\\/g, '/'))
   .sort();
 
 /** A short hash of the names and contents of files of a site folder.  read(file) gives the contents of one. */
-function hashOf(out, files, read = (file) => fs.readFileSync(path.join(out, file))) {
+export function hashOf(out, files, read = (file) => fs.readFileSync(path.join(out, file))) {
   const hash = crypto.createHash('sha256');
   for (const file of files) hash.update(`${file}\n`).update(crypto.createHash('sha256').update(read(file)).digest());
   return hash.digest('hex').slice(0, 12);

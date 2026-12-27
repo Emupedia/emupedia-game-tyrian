@@ -17,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { engineVersion, siteVersion, VERSION_FILE } from './engine-version.mjs';
 import { notFoundPage } from './not-found.mjs';
+import { pageFiles, pageVersion, versionedPage } from './page-version.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -44,6 +45,9 @@ for (const [from, to] of modules) {
 }
 const data = fs.readdirSync(path.join(out, 'data')).filter((f) => f !== 'index.json').sort();
 fs.writeFileSync(path.join(out, 'data/index.json'), `${JSON.stringify(data.filter((f) => f !== 'LICENSE.txt'))}\n`);
+// every script and style sheet of the page under one version (page-version.mjs); before 404.html, which is written from the page
+const index = path.join(out, 'index.html');
+fs.writeFileSync(index, versionedPage(fs.readFileSync(index, 'utf8'), pageVersion(out), pageFiles(out).filter((f) => f.endsWith('.js'))));
 fs.writeFileSync(path.join(out, '404.html'), notFoundPage(fs.readFileSync(path.join(out, 'index.html'), 'utf8'), 'host.js'));
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 fs.writeFileSync(path.join(out, '.gitattributes'), '# the game data stays byte for byte\ndata/** -text -diff\ntyrian/** -diff\n');

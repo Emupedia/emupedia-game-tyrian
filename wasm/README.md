@@ -39,6 +39,10 @@ asks about Christmas (with the page's clock in December) and `wasm/tools/quit-te
 `node wasm/tools/engine-version-test.mjs` (no browser) checks that the page asks for the engine's files under the version of the pack: `pack-web.mjs` writes `docs/tyrian/version.json`, and the page (`web/engine-files.js`)
 reads it past every cache and adds `?v=` to the script and the `.wasm`, so that a deploy cannot pair an old script with a new engine.
 
+The page's own scripts and style sheets are asked for under one version of them too (`page-version.mjs`), because they import each other: `pack-web.mjs` writes an import map into `docs/index.html` (and so into `404.html`)
+that gives every import its address with `?v=`, and puts the same on the entry script and the style sheets; `web/audio.js` asks for its worklet under it. No file is moved and the sources stay as they are. The shell's
+depixelizing worker, which the shell starts by address, is not versioned.
+
 ## How it works
 
 - `src/` is OpenTyrian's; what differs in the browser is behind `#ifdef __EMSCRIPTEN__`: no window (`video.c`), no audio device (`loudness.c`), input from the page
