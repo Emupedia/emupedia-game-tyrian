@@ -25,6 +25,10 @@ node wasm/pack-web.mjs                           # into docs/
 
 `docs/404.html` is what GitHub Pages sends for an address that does not exist, so that a wrong or old link opens the game instead of GitHub's error page (the HTTP status stays 404). `pack-web.mjs` writes it from `index.html`, with the lines of `wasm/not-found.mjs` first in its head: Pages serves the file at the address that was asked for, whatever its depth (`/repository/a/b/c/`), and the page's relative addresses would start in the wrong folder, so the lines walk up from that address until a folder answers for `host.js`, make it the `<base>` and put the site's own address in the address bar (the query and the hash stay). `node wasm/tools/not-found-test.mjs` runs the lines against made-up addresses, and checks that `docs/404.html` is what the packer writes.
 
+## Publishing
+
+GitHub Pages deploys `docs/` with `.github/workflows/pages.yml` (the repository's Pages source is GitHub Actions), and only when a push to `wasm-port` changes `docs/`: a deployment gives every file a new `Last-Modified` and `ETag`, changed or not. After a push that should publish, check that a `Pages` run appeared. GitHub can miss the path on a very large push, such as a rebase, and `[skip ci]` in a commit message skips it; `gh workflow run pages.yml --ref wasm-port` then deploys by hand. Upstream's `linux.yml`, `macos.yml` and `windows.yml` are turned off in this repository (they run on every push), and a new workflow that upstream brings in starts turned on.
+
 ## Testing
 
 ```sh
