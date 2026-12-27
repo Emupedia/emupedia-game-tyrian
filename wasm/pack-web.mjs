@@ -41,7 +41,9 @@ fs.cpSync(shell, path.join(out, 'shell'), { recursive: true });
 fs.copyFileSync(depixel, path.join(out, 'shell/depixel.js'));
 for (const [from, to] of modules) {
   fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true });
-  fs.copyFileSync(from, path.join(out, to));
+  // (a script with the line ends git keeps it with: version.json is a hash of the files, and has to be the same for any checkout)
+  if (to.endsWith('.js')) fs.writeFileSync(path.join(out, to), fs.readFileSync(from, 'utf8').replace(/\r\n/g, '\n'));
+  else fs.copyFileSync(from, path.join(out, to));
 }
 const data = fs.readdirSync(path.join(out, 'data')).filter((f) => f !== 'index.json').sort();
 fs.writeFileSync(path.join(out, 'data/index.json'), `${JSON.stringify(data.filter((f) => f !== 'LICENSE.txt'))}\n`);

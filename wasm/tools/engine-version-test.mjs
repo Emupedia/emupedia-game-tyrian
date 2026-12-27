@@ -46,6 +46,7 @@ test('docs/tyrian/version.json is that of the published files, and another engin
   const published = JSON.parse(fs.readFileSync(path.join(docs, 'tyrian/version.json'), 'utf8'));
   assert.match(published.engine, /^[0-9a-f]{12}$/);
   assert.match(published.site, /^[0-9a-f]{12}$/);
+  for (const file of ENGINE_FILES.filter((f) => f.endsWith('.js'))) assert.ok(!fs.readFileSync(path.join(docs, file)).includes('\r\n'), `${file} has CR LF line ends, which git does not keep: its hash would differ in another checkout`);
   assert.equal(published.engine, engineVersion(docs), 'not of this build: node wasm/pack-web.mjs');
   assert.equal(published.site, siteVersion(docs), 'not of this pack: node wasm/pack-web.mjs');
   const changed = (file) => { const bytes = fs.readFileSync(path.join(docs, file)); return file === ENGINE_FILES[0] ? Buffer.concat([bytes, Buffer.from(' ')]) : bytes; };
