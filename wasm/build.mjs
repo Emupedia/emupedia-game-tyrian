@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { emcc, env } from './emsdk.mjs';
+import { isLinked, rememberLink } from './link-cache.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -86,7 +87,16 @@ console.log(`compile: ${built} built, ${sources.length - built - failed} up to d
 if (failed) process.exit(1);
 fs.writeFileSync(sigFile, signature);
 
-const r = await run([...objects.sort(), ...link, '-o', path.join(out, 'tyrian.js')]);
-if (r.code) { console.error(r.text); process.exit(1); }
-if (r.text.trim()) console.log(r.text.trim().split('\n').slice(0, 20).join('\n'));
-console.log(`linked wasm/build/${tag}/tyrian.js (wasm ${Math.round(fs.statSync(path.join(out, 'tyrian.wasm')).size / 1024)} KiB)`);
+// the link takes minutes: left out when the objects and the flags are those of the program that is there (--force links again)
+const record = path.join(out, 'link.json'), how = JSON.stringify([...objects.sort(), ...link]);
+const size = () => `wasm ${Math.round(fs.statSync(path.join(out, 'tyrian.wasm')).size / 1024)} KiB`;
+if (!args.includes('--force') && isLinked(record, how, objects, ['tyrian.js', 'tyrian.wasm'].map((f) => path.join(out, f)))) {
+  console.log(`wasm/build/${tag}/tyrian.js is linked already (${size()})`);
+} else {
+  fs.rmSync(record, { force: true });       // (a link that fails can leave a half-written program, newer than the objects)
+  const r = await run([...objects.sort(), ...link, '-o', path.join(out, 'tyrian.js')]);
+  if (r.code) { console.error(r.text); process.exit(1); }
+  if (r.text.trim()) console.log(r.text.trim().split('\n').slice(0, 20).join('\n'));
+  rememberLink(record, how);
+  console.log(`linked wasm/build/${tag}/tyrian.js (${size()})`);
+}

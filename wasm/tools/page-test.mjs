@@ -5,6 +5,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { toTitle as pastTheLogos } from './lib/boot.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../../docs');
@@ -44,7 +45,7 @@ const say = (ok, text) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`); if (
 try {
   const context = await browser.newContext({ viewport: null });
   await context.addInitScript(() => {
-    try { localStorage.setItem('tyrian.muted', '1'); } catch {}
+    try { localStorage.setItem('tyrian.muted', '1'); if (localStorage.getItem('tyrian.christmas') === null) localStorage.setItem('tyrian.christmas', 'off'); } catch {}
     Element.prototype.requestPointerLock = function () { return Promise.resolve(); };      // a pointer lock would hold the user's real mouse
   });
   for (const build of ['jspi', 'asyncify']) {
@@ -58,12 +59,10 @@ try {
     const shot = (name) => page.screenshot({ path: path.join(shots, `${build}-${name}.png`) });
 
     await page.goto(`${base}?build=${build}`);
-    await page.waitForFunction(() => window.__tyrian && window.__tyrian.running && window.__tyrian.module._wasm_frames() > 20, null, { timeout: 90000 });
-    await wait(5000);
-    if (new Date().getMonth() === 11) { await shot('0-christmas'); await key('Escape'); }      // December: the game asks about its Christmas mode first
-    // the publisher's logos come first, without music: wait for the title menu, which starts the title song
+    await pastTheLogos(page, { settle: 0 });
+    // the title menu starts the title song: wait for it to sound
     await page.waitForFunction(() => { const M = window.__tyrian.module, p = M._wasm_audio_render(2048); return new Float32Array(M.HEAPU8.buffer, p, 4096).some((v) => Math.abs(v) > 0.02); }, null, { timeout: 60000, polling: 500 });
-    await wait(3000);
+    await wait(1500);
     const title = await fb();
     await shot('1-title');
     say(title.colours > 40 && title.frames > 100, `${build}: the title screen is drawn (${title.colours} colours, ${title.frames} pictures)`);

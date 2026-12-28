@@ -7,6 +7,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { toTitle as pastTheLogos } from './lib/boot.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../../docs');
@@ -38,7 +39,7 @@ const say = (ok, text) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`); if (
 try {
   const context = await browser.newContext({ viewport: null });
   await context.addInitScript(() => {
-    try { localStorage.setItem('tyrian.muted', '1'); } catch {}
+    try { localStorage.setItem('tyrian.muted', '1'); if (localStorage.getItem('tyrian.christmas') === null) localStorage.setItem('tyrian.christmas', 'off'); } catch {}
     let lockEl = null;
     window.__lock = { requests: 0, exits: 0 };
     Object.defineProperty(document, 'pointerLockElement', { get: () => lockEl, configurable: true });
@@ -59,11 +60,9 @@ try {
     const sound = () => page.evaluate(() => { const a = window.__tyrian.audio; return { state: a.ctx && a.ctx.state, pulls: a.pulls }; });
 
     await page.goto(`${base}?build=${build}`);
-    await page.waitForFunction(() => window.__tyrian && window.__tyrian.running && window.__tyrian.module._wasm_frames() > 20, null, { timeout: 90000 });
-    await wait(5000);
-    if (new Date().getMonth() === 11) await key('Escape');                     // December: the game asks about its Christmas mode first
+    await pastTheLogos(page, { settle: 0 });
     await page.waitForFunction(() => { const M = window.__tyrian.module, p = M._wasm_audio_render(2048); return new Float32Array(M.HEAPU8.buffer, p, 4096).some((v) => Math.abs(v) > 0.02); }, null, { timeout: 60000, polling: 500 });
-    await wait(2000);
+    await wait(1200);
 
     const box = await page.locator('#screen').boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);     // a click on the game takes the mouse

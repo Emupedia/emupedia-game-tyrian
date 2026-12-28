@@ -5,6 +5,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { toTitle as pastTheLogos } from './lib/boot.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../../docs');
@@ -45,10 +46,7 @@ try {
   const times = async (n, code, after = 350) => { for (let i = 0; i < n; i++) await key(code, after); };
   const shot = (name) => page.screenshot({ path: path.join(shots, `${name}.png`) });
   const game = () => page.evaluate(() => { const M = window.__tyrian.module; return [M._wasm_volume(0), M._wasm_volume(1)]; });
-  const ready = async () => {
-    await page.waitForFunction(() => window.__tyrian && window.__tyrian.running && window.__tyrian.module._wasm_at_title() === 1, null, { timeout: 90000, polling: 100 });
-    await wait(1200);
-  };
+  const ready = () => pastTheLogos(page);
   const reload = async () => { await wait(1200); await page.reload(); await ready(); };           // (a moment for the browser to keep the files)
   const panel = page.locator('#bar-panel');
   const slider = (name) => panel.locator(`input[type=range][aria-label="${name} volume"]`);

@@ -6,6 +6,7 @@ import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { toTitle as pastTheLogos } from './lib/boot.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../../docs');
@@ -37,7 +38,7 @@ let bad = 0;
 const say = (ok, text) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`); if (!ok) bad++; };
 
 async function open(context) {
-  await context.addInitScript(() => { try { localStorage.setItem('tyrian.muted', '1'); } catch {} Element.prototype.requestPointerLock = function () { return Promise.resolve(); }; });
+  await context.addInitScript(() => { try { localStorage.setItem('tyrian.muted', '1'); if (localStorage.getItem('tyrian.christmas') === null) localStorage.setItem('tyrian.christmas', 'off'); } catch {} Element.prototype.requestPointerLock = function () { return Promise.resolve(); }; });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -47,12 +48,12 @@ async function open(context) {
   const key = async (code, hold = 90, after = 800) => { await page.keyboard.down(code); await wait(hold); await page.keyboard.up(code); await wait(after); };
   const ready = async () => {
     await page.waitForFunction(() => window.__tyrian && window.__tyrian.running && window.__tyrian.module._wasm_frames() > 20, null, { timeout: 90000 });
-    await wait(4000);
+    await wait(500);
   };
   const toTitle = async () => {
-    if (new Date().getMonth() === 11) await key('Escape');
+    await pastTheLogos(page, { settle: 0 });
     await page.waitForFunction(() => { const M = window.__tyrian.module, p = M._wasm_audio_render(2048); return new Float32Array(M.HEAPU8.buffer, p, 4096).some((v) => Math.abs(v) > 0.02); }, null, { timeout: 60000, polling: 500 });
-    await wait(3000);
+    await wait(1500);
   };
   const toLevel = async () => {
     for (let i = 0; i < 4; i++) await key('Enter', 90, 1500);             // new game, 1 player full game, episode 1, normal

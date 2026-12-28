@@ -5,6 +5,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { toTitle as pastTheLogos } from './lib/boot.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../../docs');
@@ -35,7 +36,7 @@ let bad = 0;
 const say = (ok, text) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`); if (!ok) bad++; };
 try {
   const context = await browser.newContext({ viewport: { width: 1000, height: 640 } });   // (a fixed viewport: screenshots of an unseen window came out shifted)
-  await context.addInitScript(() => { try { localStorage.setItem('tyrian.muted', '1'); } catch {} Element.prototype.requestPointerLock = function () { return Promise.resolve(); }; });
+  await context.addInitScript(() => { try { localStorage.setItem('tyrian.muted', '1'); if (localStorage.getItem('tyrian.christmas') === null) localStorage.setItem('tyrian.christmas', 'off'); } catch {} Element.prototype.requestPointerLock = function () { return Promise.resolve(); }; });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -45,13 +46,8 @@ try {
   const key = async (code, hold = 90, after = 900) => { await page.keyboard.down(code); await wait(hold); await page.keyboard.up(code); await wait(after); };
   const shot = (name) => page.screenshot({ path: path.join(shots, `${name}.png`) });
   const state = () => page.evaluate(() => { const M = window.__tyrian.module; return { title: M._wasm_at_title(), flying: M._wasm_touch_playing(), frames: M._wasm_frames() }; });
-  const ready = async () => { await page.waitForFunction(() => window.__tyrian && window.__tyrian.running && window.__tyrian.module._wasm_frames() > 20, null, { timeout: 90000 }); await wait(2500); };
-  const toTitle = async () => {
-    await wait(2500);
-    if (new Date().getMonth() === 11 && (await page.evaluate(() => localStorage.getItem('tyrian.christmas'))) === null) await key('Escape');
-    await page.waitForFunction(() => window.__tyrian.module._wasm_at_title() === 1, null, { timeout: 60000, polling: 100 });
-    await wait(1000);
-  };
+  const ready = async () => { await page.waitForFunction(() => window.__tyrian && window.__tyrian.running && window.__tyrian.module._wasm_frames() > 20, null, { timeout: 90000 }); await wait(1000); };
+  const toTitle = () => pastTheLogos(page, { settle: 1000 });
   const panel = page.locator('#bar-panel');
   const text = async () => (await panel.innerText()).replace(/\s*\n\s*/g, ' | ');
   const open = async (...labels) => {

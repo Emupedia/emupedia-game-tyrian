@@ -23,6 +23,8 @@ node wasm/shell/tools/build-depixel.mjs --out=wasm/build/depixel
 node wasm/pack-web.mjs                           # into docs/
 ```
 
+`build.mjs` compiles only the sources that changed, and links (which takes minutes) only when an object or a flag did; `--force` does both again.
+
 `docs/404.html` is what GitHub Pages sends for an address that does not exist, so that a wrong or old link opens the game instead of GitHub's error page (the HTTP status stays 404). `pack-web.mjs` writes it from `index.html`, with the lines of `wasm/not-found.mjs` first in its head: Pages serves the file at the address that was asked for, whatever its depth (`/repository/a/b/c/`), and the page's relative addresses would start in the wrong folder, so the lines walk up from that address until a folder answers for `favicon.ico`, make it the `<base>` and put the site's own address in the address bar (the query and the hash stay). `node wasm/tools/not-found-test.mjs` runs the lines against made-up addresses, and checks that `docs/404.html` is what the packer writes.
 
 ## Publishing
@@ -36,8 +38,15 @@ The folder of the publish before is kept, and nothing older, so a tab that stays
 ## Testing
 
 ```sh
+node wasm/tools/test.mjs                 # the checks that the changed files call for
+node wasm/tools/test.mjs --list          # which, and why; runs nothing
+node wasm/tools/test.mjs --all           # every check
 node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: pictures as PNG files, and the sound
 ```
+
+`test.mjs` asks git what changed (the work tree and the commits not pushed yet, inside the shell submodule too) and runs the checks that cover it, and those that did not pass the last time: `wasm/tools/affected.mjs` has the table, and a file that it does not know calls for every check.
+`--base=<commit>` compares with another commit, and checks can be named (`test.mjs page quit`). The browser checks play `docs/`, so the runner stops when `docs/` is behind a changed source. Three checks run at a time (`--jobs=1` runs them one after another). Run it on a desktop of its own, as a single browser check; the whole output of each check is in `wasm/build/test-logs/`.
+The browser checks do not wait for the publisher's logos: they press a key past them (`wasm/tools/lib/boot.mjs`), with Christmas off, since that key does not answer its question.
 
 `wasm/tools/page-test.mjs` plays the packed site in a muted Chromium, `wasm/tools/bar-test.mjs` the game bar's parts (keys, How to play, export and import, touch)
 `wasm/tools/menus-test.mjs` Detail Level and Game Speed in the bar and in the game's menus, `wasm/tools/saves-test.mjs` the saved games the bar lists,

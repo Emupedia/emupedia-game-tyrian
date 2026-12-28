@@ -6,6 +6,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { toTitle as pastTheLogos } from './lib/boot.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../../docs');
@@ -79,8 +80,7 @@ try {
 
   await page.locator('#screen').focus();
   await page.keyboard.press('Enter');                                    // the game's own answer: Yes
-  await page.waitForFunction(() => window.__tyrian.module._wasm_at_title() === 1, null, { timeout: 30000, polling: 100 });
-  await wait(800);
+  await pastTheLogos(page, { settle: 800 });
   await open();
   say(found.every((n) => n) && (await names()).join() === found.join(), 'the same names at the title screen, after the answer');
   say(errors.length === 0, `no page errors${errors.length ? ': ' + [...new Set(errors)].join(' | ').slice(0, 600) : ''}`);

@@ -6,6 +6,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { toTitle as pastTheLogos } from './lib/boot.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../../docs');
@@ -61,10 +62,7 @@ try {
   const tap = async (i, after = 900) => { await hold(i, 120); await wait(after); };
   const stick = async (i, value, ms) => { await page.evaluate(([n, v]) => window.__pad.axis(n, v), [i, value]); await wait(ms); await page.evaluate((n) => window.__pad.axis(n, 0), i); };
   const state = () => page.evaluate(() => { const M = window.__tyrian.module; return { title: M._wasm_at_title(), flying: M._wasm_touch_playing(), x: M._wasm_ship() & 0xffff, y: M._wasm_ship() >>> 16, pads: M._wasm_joy_count() }; });
-  const ready = async () => {
-    await page.waitForFunction(() => window.__tyrian && window.__tyrian.running && window.__tyrian.module._wasm_at_title() === 1, null, { timeout: 90000, polling: 100 });
-    await wait(1200);
-  };
+  const ready = () => pastTheLogos(page);
   const reload = async () => { await wait(1200); await page.reload(); await ready(); };
   const panel = page.locator('#bar-panel');
   const text = async () => (await panel.innerText()).replace(/\s*\n\s*/g, ' | ');
