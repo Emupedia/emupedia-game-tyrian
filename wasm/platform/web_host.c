@@ -309,6 +309,14 @@ EMSCRIPTEN_KEEPALIVE int wasm_ship(void)
 	return (int)(((unsigned)player[0].y << 16) | ((unsigned)player[0].x & 0xFFFF));
 }
 
+/* the first player and the game's modes (tests: the cheats and easter eggs): 0 the ship, 1 the cash, 2 the difficulty, 3 whether it is cheating (then no damage is taken),
+ * 4 whether it is SuperTyrian */
+EMSCRIPTEN_KEEPALIVE int wasm_player(int what)
+{
+	const int values[] = { player[0].items.ship, (int)player[0].cash, difficultyLevel, youAreCheating, superTyrian };
+	return what >= 0 && what < (int)COUNTOF(values) ? values[what] : -1;
+}
+
 /* ---- the page's Game section: secret modes, cheats and easter eggs --------------------------------------------------------------------- */
 
 static int request, titled;
