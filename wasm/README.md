@@ -23,11 +23,15 @@ node wasm/shell/tools/build-depixel.mjs --out=wasm/build/depixel
 node wasm/pack-web.mjs                           # into docs/
 ```
 
-`docs/404.html` is what GitHub Pages sends for an address that does not exist, so that a wrong or old link opens the game instead of GitHub's error page (the HTTP status stays 404). `pack-web.mjs` writes it from `index.html`, with the lines of `wasm/not-found.mjs` first in its head: Pages serves the file at the address that was asked for, whatever its depth (`/repository/a/b/c/`), and the page's relative addresses would start in the wrong folder, so the lines walk up from that address until a folder answers for `host.js`, make it the `<base>` and put the site's own address in the address bar (the query and the hash stay). `node wasm/tools/not-found-test.mjs` runs the lines against made-up addresses, and checks that `docs/404.html` is what the packer writes.
+`docs/404.html` is what GitHub Pages sends for an address that does not exist, so that a wrong or old link opens the game instead of GitHub's error page (the HTTP status stays 404). `pack-web.mjs` writes it from `index.html`, with the lines of `wasm/not-found.mjs` first in its head: Pages serves the file at the address that was asked for, whatever its depth (`/repository/a/b/c/`), and the page's relative addresses would start in the wrong folder, so the lines walk up from that address until a folder answers for `favicon.ico`, make it the `<base>` and put the site's own address in the address bar (the query and the hash stay). `node wasm/tools/not-found-test.mjs` runs the lines against made-up addresses, and checks that `docs/404.html` is what the packer writes.
 
 ## Publishing
 
 GitHub Pages deploys `docs/` with `.github/workflows/pages.yml` (the repository's Pages source is GitHub Actions), and only when a push to `wasm-port` changes `docs/`: a deployment gives every file a new `Last-Modified` and `ETag`, changed or not. After a push that should publish, check that a `Pages` run appeared. GitHub can miss the path on a very large push, such as a rebase, and `[skip ci]` in a commit message skips it; `gh workflow run pages.yml --ref wasm-port` then deploys by hand. Upstream's `linux.yml`, `macos.yml` and `windows.yml` are turned off in this repository (they run on every push), and a new workflow that upstream brings in starts turned on.
+
+**Everything the page runs is in one folder.** `pack-web.mjs` puts the page's scripts and style sheet, the shell and the engine into `docs/v-<hash of its files>/`, and only `index.html` and `404.html` name it (`wasm/page-version.mjs`). The CDN and the browser keep files for 10 minutes, and a page that is open asks for some of them late (the engine when the game starts, the depixelizing worker when it is chosen): by their relative addresses it finds them in the folder it came from. At the root stay the page, its icons, `data/` and `version.json` (`{"site", "page", "kept"}`).
+
+The folder of the publish before is kept, and nothing older, so a tab that stays open across two deploys has to be reloaded. Which folder that is, the packer reads from `docs/` as the pushed branch has it (`HEAD` where the branch has no upstream), not as the disk has it, so packing several times before a push keeps the folder that the live page uses. Pull before packing in a checkout that is behind. The publish that brought the folder in also keeps the scripts, `shell/` and `tyrian/` at the root, as they were, for the pages that browsers still had; the first pack after that one is pushed removes them.
 
 ## Testing
 
@@ -40,12 +44,7 @@ node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: picture
 `wasm/tools/sound-test.mjs` the volumes, `wasm/tools/gamepad-test.mjs` a gamepad (a made-up one), `wasm/tools/xmas-ask-test.mjs` the Easter eggs list while the game
 asks about Christmas (with the page's clock in December) and `wasm/tools/quit-test.mjs` that Quit gives the mouse back and ends the sound for good (the pointer lock is a model in it); run them on a desktop of their own so that their windows do not take the focus.
 
-`node wasm/tools/engine-version-test.mjs` (no browser) checks that the page asks for the engine's files under the version of the pack: `pack-web.mjs` writes `docs/tyrian/version.json`, and the page (`web/engine-files.js`)
-reads it past every cache and adds `?v=` to the script and the `.wasm`, so that a deploy cannot pair an old script with a new engine.
-
-The page's own scripts and style sheets are asked for under one version of them too (`page-version.mjs`), because they import each other: `pack-web.mjs` writes an import map into `docs/index.html` (and so into `404.html`)
-that gives every import its address with `?v=`, and puts the same on the entry script and the style sheets; `web/audio.js` asks for its worklet under it. No file is moved and the sources stay as they are. The shell's
-depixelizing worker, which the shell starts by address, is not versioned.
+`node wasm/tools/page-version-test.mjs` (no browser) checks the rules of the page's folder (see Publishing), and that `docs/` is what they make.
 
 ## How it works
 

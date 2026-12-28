@@ -29,8 +29,7 @@ export class Sound {
       try { this.ctx = new AC({ sampleRate: 44100, latencyHint: 'interactive' }); } catch { this.ctx = new AC(); }
       this.rate = this.ctx.sampleRate;
       this.M._wasm_audio_set_rate(this.rate);
-      // (under the version this module was asked for, page-version.mjs: a worklet is not reached by the page's import map)
-      await this.ctx.audioWorklet.addModule(new URL(`audio-worklet.js${new URL(import.meta.url).search}`, import.meta.url).href);
+      await this.ctx.audioWorklet.addModule(new URL('audio-worklet.js', import.meta.url).href);
       this.node = new AudioWorkletNode(this.ctx, 'tyrian-pcm', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
       this.gain = this.ctx.createGain();
       this.applyGain();

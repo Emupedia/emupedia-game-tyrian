@@ -131,7 +131,7 @@ async function boot() {
     status(`Loading Tyrian… ${++done} of ${names.length} files`);
     return [name, bytes];
   }));
-  const locateFile = await loadEngine(build);        // (every file of the engine under the version of the pack: engine-files.js)
+  const locateFile = await loadEngine(build);        // (the engine of the publish the page came from: engine-files.js)
   M = await window.createTyrian({
     print: (t) => log(t),
     printErr: (t) => log(t, true),

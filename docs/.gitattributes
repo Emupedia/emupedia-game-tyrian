@@ -1,4 +1,5 @@
 # a push that changes this folder publishes the site (.github/workflows/pages.yml)
-# the game data stays byte for byte
-data/** -text -diff
-tyrian/** -diff
+# byte for byte: git keeps what the packer wrote, and the page's folder is named by a hash of it
+* -text
+data/** -diff
+**/tyrian/** -diff

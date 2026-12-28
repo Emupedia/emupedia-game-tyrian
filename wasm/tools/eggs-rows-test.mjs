@@ -1,15 +1,18 @@
-// The rows of Game, Easter eggs, on the packed site (docs/shell-config.js), with a game that is made up: no browser and no game files.  The game reads its texts (the names of the
+// The rows of Game, Easter eggs, on the packed site (shell-config.js in the page's folder of docs/), with a game that is made up: no browser and no game files.  The game reads its texts (the names of the
 // secret ships, the code words) after its first question, which in December is "Activate Christmas?"; until then they are empty, and the page must not list seven rows with no name.
 //
 //   node wasm/tools/eggs-rows-test.mjs
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fileURLToPath } from 'node:url';
 
 globalThis.addEventListener = () => {};          // (the gamepad rows listen for gamepads: Node has no window)
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { tyrianShell } = await import(pathToFileURL(path.resolve(here, '../../docs/shell-config.js')).href);
+const docs = path.resolve(here, '../../docs');
+const { page } = JSON.parse(fs.readFileSync(path.join(docs, 'version.json'), 'utf8'));
+const { tyrianShell } = await import(pathToFileURL(path.join(docs, page, 'shell-config.js')).href);
 
 const NAMES = ['Ninja Star', 'StormWind - The Elemental', 'The Experimental PQZ', 'Captured U-Fighter', 'FoodShip Nine', 'TX SilverCloud', 'Nort-Ship Z'];
 const game = (loaded) => new Proxy({}, {
