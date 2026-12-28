@@ -41,17 +41,18 @@ The folder of the publish before is kept, and nothing older, so a tab that stays
 node wasm/tools/test.mjs                 # the checks that the changed files call for
 node wasm/tools/test.mjs --list          # which, and why; runs nothing
 node wasm/tools/test.mjs --all           # every check
-node wasm/build.mjs --target=node && node wasm/run.mjs       # headless: pictures as PNG files, and the sound
+node wasm/build.mjs --target=node && node wasm/run.mjs       # headless, for a look without a browser (not a routine check: page-test sees the same)
 ```
 
 `test.mjs` asks git what changed (the work tree and the commits not pushed yet, inside the shell submodule too) and runs the checks that cover it, and those that did not pass the last time: `wasm/tools/affected.mjs` has the table, and a file that it does not know calls for every check.
 `--base=<commit>` compares with another commit, and checks can be named (`test.mjs page quit`). The browser checks play `docs/`, so the runner stops when `docs/` is behind a changed source. Three checks run at a time (`--jobs=1` runs them one after another). Run it on a desktop of its own, as a single browser check; the whole output of each check is in `wasm/build/test-logs/`.
-The browser checks do not wait for the publisher's logos: they press a key past them (`wasm/tools/lib/boot.mjs`), with Christmas off, since that key does not answer its question.
 
-`wasm/tools/page-test.mjs` plays the packed site in a muted Chromium, `wasm/tools/bar-test.mjs` the game bar's parts (keys, How to play, export and import, touch)
+The browser checks share `wasm/tools/lib/check.mjs`. They press a key past the publisher's logos (with Christmas off, since that key does not answer its question), and after a key of their own they wait until the game's picture stands still (not black, nor of one colour) rather than a fixed time.
+
+`wasm/tools/page-test.mjs` plays the packed site in a muted Chromium with both engines, `wasm/tools/bar-test.mjs` the game bar's parts (keys, How to play, export and import, touch),
 `wasm/tools/menus-test.mjs` Detail Level and Game Speed in the bar and in the game's menus, `wasm/tools/saves-test.mjs` the saved games the bar lists,
-`wasm/tools/sound-test.mjs` the volumes, `wasm/tools/gamepad-test.mjs` a gamepad (a made-up one), `wasm/tools/xmas-ask-test.mjs` the Easter eggs list while the game
-asks about Christmas (with the page's clock in December) and `wasm/tools/quit-test.mjs` that Quit gives the mouse back and ends the sound for good (the pointer lock is a model in it); run them on a desktop of their own so that their windows do not take the focus.
+`wasm/tools/sound-test.mjs` the volumes, `wasm/tools/gamepad-test.mjs` a gamepad (a made-up one), `wasm/tools/eggs-test.mjs` Destruct, the cheats and the easter eggs (what each does is asked of the game), also while the game
+asks about Christmas (with the page's clock in December), and `wasm/tools/quit-test.mjs` that Quit gives the mouse back, ends the sound for good and keeps what the game saved (the pointer lock is a model in it); run them on a desktop of their own so that their windows do not take the focus.
 
 `node wasm/tools/page-version-test.mjs` (no browser) checks the rules of the page's folder (see Publishing), and that `docs/` is what they make.
 

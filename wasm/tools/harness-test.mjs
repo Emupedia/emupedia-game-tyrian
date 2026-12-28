@@ -10,6 +10,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { inPool } from './lib/pool.mjs';
 import { toTitle } from './lib/boot.mjs';
+import { launchArgs, settle } from './lib/check.mjs';
 import { isLinked, rememberLink } from '../link-cache.mjs';
 
 const scratch = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../build/harness-test');
@@ -51,6 +52,47 @@ test('a key is pressed while the logos play, not before the game draws and not a
 
 test('a game that never comes to its title screen is an error', async () => {
   await assert.rejects(toTitle(fakePage([{ name: 'a logo', running: true, frames: 5, title: 0 }]), { timeout: 0 }), /title screen/);
+});
+
+test('a check\'s browser is muted, marked for a desktop of its own, not slowed for being unseen, and draws as a player\'s does', () => {
+  const args = launchArgs('1000,720', ['--more']);
+  for (const flag of ['--mute-audio', '--raptor-other-desktop', '--window-size=1000,720', '--disable-renderer-backgrounding', '--more']) assert.ok(args.includes(flag), flag);
+  assert.ok(!args.some((flag) => flag.startsWith('--use-angle')), 'Chrome\'s OpenGL made the checks slower than Direct3D');
+});
+
+// a page with a made-up game whose picture (some colours, lit) is what `draw(ms since the start)` leaves of it
+const picturePage = (draw) => {
+  const HEAPU8 = new Uint8Array(65536), from = Date.now();
+  HEAPU8.fill(7, 0, 32000);
+  HEAPU8.fill(20, 64000, 64768);
+  return {
+    evaluate: async (fn, arg) => {
+      globalThis.window = { __tyrian: { module: { HEAPU8, _wasm_get_fb: () => { draw(HEAPU8, Date.now() - from); return 0; }, _wasm_get_pal: () => 64000 } } };
+      try { return await fn(arg); } finally { delete globalThis.window; }
+    },
+  };
+};
+const timed = async (promise) => { const from = Date.now(); await promise; return Date.now() - from; };
+
+test('a wait ends when the picture and its palette have stood still, and at the latest when the time it is given is up', async () => {
+  // a fade: the palette changes for 200 ms, then nothing does
+  let ms = await timed(settle(picturePage((heap, at) => { if (at < 200) heap[64000] = at & 63; }), 3000, { quiet: 150 }));
+  assert.ok(ms >= 300 && ms < 1500, `after the fade and the quiet time: ${ms} ms`);   // (the fade's last change is seen up to one look, 30 ms, before its end)
+  // a level: the picture never stops
+  ms = await timed(settle(picturePage((heap, at) => { heap[at % 64000]++; }), 500, { quiet: 150 }));
+  assert.ok(ms >= 500 && ms < 1200, `all the time it was given: ${ms} ms`);
+  // nothing moves at all: the key that was sent is given its least time to be taken
+  ms = await timed(settle(picturePage(() => {}), 3000, { quiet: 60, least: 250 }));
+  assert.ok(ms >= 250 && ms < 1000, `the least: ${ms} ms`);
+});
+
+test('a picture that is black, or all of one colour, is not one that waits for a key: the game is between two screens', async () => {
+  // faded out for 300 ms, then lit again
+  let ms = await timed(settle(picturePage((heap, at) => { heap.fill(at < 300 ? 0 : 20, 64000, 64768); }), 3000, { quiet: 60 }));
+  assert.ok(ms >= 340 && ms < 1500, `after the black: ${ms} ms`);
+  // cleared to one colour for 300 ms, then drawn
+  ms = await timed(settle(picturePage((heap, at) => { heap.fill(at < 300 ? 3 : 7, 0, 32000); heap.fill(3, 32000, 64000); }), 3000, { quiet: 60 }));
+  assert.ok(ms >= 340 && ms < 1500, `after the cleared screen: ${ms} ms`);
 });
 
 test('a link is left out only when what it made is there, made with these flags and not older than what went into it', () => {

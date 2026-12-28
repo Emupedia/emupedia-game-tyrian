@@ -9,7 +9,7 @@ import { filesUnder, rewriteIndex } from '../page-version.mjs';
 /** The checks, in the order they run: those without a browser first, then the browser's from the shortest to the longest. */
 export const CHECKS = [
   ...['affected', 'harness', 'not-found', 'eggs-rows', 'page-version'].map((name) => ({ name, browser: false })),
-  ...['xmas-ask', 'sound', 'quit', 'saves', 'gamepad', 'bar', 'page', 'menus', 'eggs'].map((name) => ({ name, browser: true })),
+  ...['sound', 'quit', 'page', 'saves', 'gamepad', 'bar', 'menus', 'eggs'].map((name) => ({ name, browser: true })),
 ];
 const ALL = CHECKS.map((check) => check.name);
 const BROWSER = CHECKS.filter((check) => check.browser).map((check) => check.name);
@@ -27,7 +27,7 @@ const RULES = [
   [['wasm/shell/tools/**'], []],
   [['wasm/shell', 'wasm/shell/**'], [...BROWSER, 'eggs-rows', 'page-version']],
   [['wasm/web/host.js'], [...BROWSER, 'page-version']],
-  [['wasm/web/shell-config.js'], ['xmas-ask', 'sound', 'saves', 'gamepad', 'bar', 'page', 'menus', 'eggs', 'eggs-rows', 'page-version']],
+  [['wasm/web/shell-config.js'], ['sound', 'saves', 'gamepad', 'bar', 'page', 'menus', 'eggs', 'eggs-rows', 'page-version']],
   [['wasm/web/gamepad-rows.js'], ['gamepad', 'page', 'eggs-rows', 'page-version']],
   [['wasm/web/audio.js', 'wasm/web/audio-worklet.js'], ['sound', 'quit', 'page', 'page-version']],
   [['wasm/web/index.html'], ['bar', 'page', 'not-found', 'page-version']],
@@ -36,8 +36,7 @@ const RULES = [
   [['wasm/pack-web.mjs', 'wasm/page-version.mjs'], ['page', 'page-version', 'not-found']],
   [['wasm/not-found.mjs'], ['not-found']],
   [['wasm/tools/affected.mjs'], ['affected']],
-  [['wasm/tools/test.mjs'], ['affected', 'harness']],
-  [['wasm/tools/lib/boot.mjs'], [...BROWSER, 'harness']],
+  [['wasm/tools/test.mjs'], ['affected', 'harness']],  [['wasm/tools/lib/boot.mjs', 'wasm/tools/lib/check.mjs'], [...BROWSER, 'harness']],
   [['wasm/tools/lib/pool.mjs', 'wasm/link-cache.mjs'], ['harness']],
   [['wasm/tools/*-test.mjs'], (file) => ALL.filter((name) => file === `wasm/tools/${name}-test.mjs`)],
   [['docs/**'], ['page', 'page-version', 'not-found']],

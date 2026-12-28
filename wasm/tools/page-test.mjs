@@ -1,126 +1,71 @@
-// The packed site (docs/) in a visible, muted Chromium, with the keyboard and mouse going through the page (the shell's input).  Run it on a desktop of its own so that
-// its window never takes the focus: run it through a wrapper script.  Pictures are written to wasm/build/page-test/.
+// The packed site (docs/) in a visible, muted Chromium, with the keyboard and mouse going through the page (the shell's input): both engines come to the title screen, draw, sound and take
+// input, the renderers and scalers run, and everything comes from the page's folder.  (Quit and what it saves are quit-test's.)  Run it on a desktop of its own so that its window never
+// takes the focus: run it through a wrapper script.  Pictures are written to wasm/build/page-test/.
 import fs from 'node:fs';
-import http from 'node:http';
-import { createRequire } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { toTitle as pastTheLogos } from './lib/boot.mjs';
+import { docs, errorsOf, folderOf, launch, listed, press, quietAndSafe, report, serve, settle, toTitle } from './lib/check.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '../../docs');
-const { page: folder } = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'));      // the folder of the page: everything it runs has to come from it
-const shots = path.resolve(here, '../build/page-test');
-fs.mkdirSync(shots, { recursive: true });
-const npx = path.join(process.env.LOCALAPPDATA, 'npm-cache', '_npx');
-const have = path.join(process.env.LOCALAPPDATA, 'ms-playwright');
-const home = fs.readdirSync(npx).map((d) => path.join(npx, d, 'node_modules')).find((d) => {
-  const list = path.join(d, 'playwright-core', 'browsers.json');
-  if (!fs.existsSync(path.join(d, 'playwright')) || !fs.existsSync(list)) return false;
-  const c = JSON.parse(fs.readFileSync(list, 'utf8')).browsers.find((b) => b.name === 'chromium');
-  return !!c && fs.existsSync(path.join(have, `chromium-${c.revision}`));
-});
-const { chromium } = createRequire(path.join(home, 'x.js'))('playwright');
-
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain' };
-const missing = [];
-const scripted = [];                                                      // every script, style sheet, engine and SVG picture asked for
-const server = http.createServer((req, res) => {                         // served from a sub-path, as GitHub Pages does
-  const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (/\.(js|css|wasm|svg)$/.test(url)) scripted.push(req.url.replace('/game-tyrian/', ''));
-  let rel = url.startsWith('/game-tyrian/') ? url.slice('/game-tyrian'.length) : null;
-  if (rel === '/') rel = '/index.html';
-  const file = rel && path.join(root, rel);
-  if (!file || !file.startsWith(root + path.sep) || !fs.existsSync(file)) { missing.push(url); res.writeHead(404); return res.end(); }
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-  res.end(fs.readFileSync(file));
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const base = `http://localhost:${server.address().port}/game-tyrian/`;
-
-const browser = await chromium.launch({ headless: false, args: ['--mute-audio', '--raptor-other-desktop', '--window-size=1400,950', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist',
-  '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] });
-let bad = 0;
-const say = (ok, text) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`); if (!ok) bad++; };
+const { page: folder } = JSON.parse(fs.readFileSync(path.join(docs, 'version.json'), 'utf8'));      // the folder of the page: everything it runs has to come from it
+const shots = folderOf('page');
+const server = await serve();
+const browser = await launch('1400,950', ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist']);
+const { say, done } = report();
 try {
   const context = await browser.newContext({ viewport: null });
-  await context.addInitScript(() => {
-    try { localStorage.setItem('tyrian.muted', '1'); if (localStorage.getItem('tyrian.christmas') === null) localStorage.setItem('tyrian.christmas', 'off'); } catch {}
-    Element.prototype.requestPointerLock = function () { return Promise.resolve(); };      // a pointer lock would hold the user's real mouse
-  });
+  await context.addInitScript(quietAndSafe);
   for (const build of ['jspi', 'asyncify']) {
     const page = await context.newPage();
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(String(e)));
-    page.on('console', (m) => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(m.text()); });
-    const wait = (ms) => page.waitForTimeout(ms);
+    const errors = errorsOf(page);
     const fb = () => page.evaluate(() => { const M = window.__tyrian.module, f = M._wasm_get_fb(); let h = 0; const seen = new Set(); for (let i = 0; i < 64000; i++) { const v = M.HEAPU8[f + i]; h = (h * 31 + v) >>> 0; seen.add(v); } return { hash: h, colours: seen.size, frames: M._wasm_frames() }; });
-    const key = async (code) => { await page.keyboard.down(code); await wait(90); await page.keyboard.up(code); await wait(700); };
     const shot = (name) => page.screenshot({ path: path.join(shots, `${build}-${name}.png`) });
 
-    await page.goto(`${base}?build=${build}`);
-    await pastTheLogos(page, { settle: 0 });
+    await page.goto(`${server.url}?build=${build}`);
+    await toTitle(page, { settle: 0 });
     // the title menu starts the title song: wait for it to sound
     await page.waitForFunction(() => { const M = window.__tyrian.module, p = M._wasm_audio_render(2048); return new Float32Array(M.HEAPU8.buffer, p, 4096).some((v) => Math.abs(v) > 0.02); }, null, { timeout: 60000, polling: 500 });
-    await wait(1500);
+    await settle(page, 1500);
     const title = await fb();
     await shot('1-title');
     say(title.colours > 40 && title.frames > 100, `${build}: the title screen is drawn (${title.colours} colours, ${title.frames} pictures)`);
 
-    await key('ArrowDown');
+    await press(page, 'ArrowDown');
     const down = await fb();
     say(down.hash !== title.hash, `${build}: a key of the page's keyboard moves the menu`);
-    await wait(1500);
+    await page.waitForTimeout(1000);                                        // (for the sound to have been asked for more than once)
     const sound = await page.evaluate(() => ({ state: window.__tyrian.audio.ctx && window.__tyrian.audio.ctx.state, pulls: window.__tyrian.audio.pulls, peak: window.__tyrian.audio.peakSeen }));
     say(sound.state === 'running' && sound.pulls > 10 && sound.peak > 0.05, `${build}: sound plays after a key (${JSON.stringify(sound)})`);
 
     const box = await page.locator('#screen').boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height * (240 / 400));           // over "Instructions"
-    await wait(900);
+    await settle(page, 900);
     const hovered = await fb();
     say(hovered.hash !== down.hash, `${build}: the mouse moves over the menu`);
     await shot('2-mouse');
 
-    // (the depixelizer's worker on the 2D canvas, for its files: WebGL 2 holds the page for most of a minute here when it is chosen, long enough for the title screen to start its demo)
-    for (const [renderer, scaler] of [['canvas2d', 'depixel'], ['webgl2', 'xbr'],['webgpu', 'fsr'], ['webgl', 'hq3x'], ['canvas2d', 'epx']]) {
-      const got = await page.evaluate(([r, s]) => {
-        const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); return e.value; };
-        const out = { renderer: set('renderer', r) };
-        out.scaling = set('scaling', s);
-        return out;
-      }, [renderer, scaler]);
-      await wait(1500);
-      say(got.renderer === renderer && got.scaling === scaler && (await fb()).frames > 0, `${build}: renderer ${renderer} with ${scaler}`);
-      if (renderer === 'webgpu') await shot('3-fsr');
-    }
-
+    // the renderers and scalers are the page's and the same with either engine, so they run with one.  (The depixelizer's worker on the 2D canvas, for its files: WebGL 2 takes most of a minute
+    // to be ready for its picture here.)
     if (build === 'jspi') {
-      // Quit, with a click of the mouse: the settings are written, and the page says the game ended
-      const names = () => page.evaluate(() => { const FS = window.__tyrian.module.FS, d = '/emupedia-tyrian/opentyrian'; return FS.analyzePath(d).exists ? FS.readdir(d).filter((n) => n[0] !== '.').sort() : []; });
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height * (374 / 400));           // over "Quit"
-      await wait(900);
-      await shot('4-before-quit');
-      await page.mouse.down();
-      await wait(120);
-      await page.mouse.up();
-      await wait(4000);
-      await shot('5-after-quit');
-      const ended = await page.evaluate(() => ({ running: window.__tyrian.running, title: document.getElementById('overlay-title').textContent, shown: !document.getElementById('overlay').hidden }));
-      say(!ended.running && ended.shown && ended.title === 'Game ended', `${build}: Quit ends the game and the page says so (${JSON.stringify(ended)})`);
-      const written = await names();
-      await page.reload();
-      await page.waitForFunction(() => window.__tyrian && window.__tyrian.running, null, { timeout: 90000 });
-      const kept = await names();
-      say(written.length > 0 && written.every((n) => kept.includes(n)), `${build}: what the game saved is there after a reload (${written.join(', ') || 'nothing'} -> ${kept.join(', ') || 'nothing'})`);
+      for (const [renderer, scaler] of [['canvas2d', 'depixel'], ['webgl2', 'xbr'], ['webgpu', 'fsr'], ['webgl', 'hq3x'], ['canvas2d', 'epx']]) {
+        const got = await page.evaluate(([r, s]) => {
+          const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); return e.value; };
+          const out = { renderer: set('renderer', r) };
+          out.scaling = set('scaling', s);
+          return out;
+        }, [renderer, scaler]);
+        await page.waitForTimeout(1200);                                    // (the renderer is the page's: the game says nothing of it)
+        say(got.renderer === renderer && got.scaling === scaler && (await fb()).frames > 0, `${build}: renderer ${renderer} with ${scaler}`);
+        if (renderer === 'webgpu') await shot('3-fsr');
+      }
     }
-    say(errors.length === 0, `${build}: no page errors${errors.length ? ': ' + [...new Set(errors)].join(' | ').slice(0, 900) : ''}`);
+    say(errors.length === 0, `${build}: no page errors${listed(errors, 900)}`);
     await page.close();
   }
+  const scripted = server.asked.filter((address) => /\.(js|css|wasm|svg)(\?|$)/.test(address));        // every script, style sheet, engine and SVG picture asked for
   const outside = [...new Set(scripted)].filter((r) => !r.startsWith(`${folder}/`) || r.includes('?'));
   const due = ['host.js', 'audio.js', 'audio-worklet.js', 'shell/shell.js', 'shell/style.css', 'shell/depixel-worker.js', 'shell/depixel.js', 'tyrian.css',
     'tyrian/jspi/tyrian.js', 'tyrian/jspi/tyrian.wasm', 'tyrian/asyncify/tyrian.js', 'tyrian/asyncify/tyrian.wasm'].filter((f) => !scripted.includes(`${folder}/${f}`));
   say(outside.length === 0 && due.length === 0, `the page, the shell and both engines come from ${folder}/ (${new Set(scripted).size} files${outside.length ? ', from outside it: ' + outside.join(', ') : ''}${due.length ? ', not asked for: ' + due.join(', ') : ''})`);
-  say(missing.filter((u) => !u.includes('favicon')).length === 0, `nothing was asked for that is not there${missing.length ? ': ' + [...new Set(missing)].join(', ') : ''}`);
+  const missing = server.missing.filter((u) => !u.includes('favicon'));
+  say(missing.length === 0, `nothing was asked for that is not there${missing.length ? ': ' + [...new Set(missing)].join(', ') : ''}`);
 } finally { await browser.close(); server.close(); }
-console.log(bad ? `${bad} FAILED` : 'ALL OK');
-process.exit(bad ? 1 : 0);
+done();
