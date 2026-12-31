@@ -653,11 +653,20 @@ int lds_update(void)
 void lds_playsound(int inst_number, int channel_number, int tunehigh)
 {
 	Channel		*c = &channel[channel_number];		/* current channel */
-	SoundBank		*i = &soundbank[inst_number];		/* current instrument */
+	SoundBank		*i;							/* current instrument */
 	Uint32		regnum = op_table[channel_number];	/* channel's OPL2 register */
 	Uint8		volcalc, octave;
 	Uint16	freq;
-	
+
+	/* A note can name an instrument that its song does not have (one of Ending Number 2 asks for the 24th of 23): it is a silent note.  The note before it ends, as before any note. */
+	if (inst_number >= numpatch)
+	{
+		lds_setregs_adv(0xb0 + channel_number, 0xdf, 0);		/* key off */
+		c->nextvol = c->glideto = c->finetune = 0;			/* what was set for this note goes with it */
+		return;
+	}
+	i = &soundbank[inst_number];
+
 	/* set fine tune */
 	tunehigh += ((i->finetune + c->finetune + 0x80) & 0xff) - 0x80;
 	

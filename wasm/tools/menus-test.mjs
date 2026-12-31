@@ -145,6 +145,33 @@ try {
   s = await state();
   say(s.detail === 3 && s.speed === 5, `the in-level menu's choice is kept: detail ${s.detail}, speed ${s.speed}`);
 
+  // the campaign's Options, Keyboard: a click just above the first row is on the heading, not on a row.  Twice used to choose it, and the key that followed was written before the table of keys
+  const keys = () => page.evaluate(() => Array.from({ length: 8 }, (_, i) => window.__tyrian.module._wasm_key_binding(i)).join());
+  await times(4, 'Enter', 1500);                                         // new game, 1 player full game, episode, difficulty
+  await settle(page, 2000);
+  await times(3, 'ArrowDown');
+  await key('Enter', 1200);                                              // Options
+  await times(5, 'ArrowDown');
+  await key('Enter', 1500);                                              // Keyboard
+  await shot('18-keyboard');
+  const had = await keys();
+  const again = await page.locator('#screen').boundingBox();
+  await page.mouse.move(again.x + (200 / 320) * again.width, again.y + (23 / 200) * again.height, { steps: 4 });
+  await settle(page, 200);
+  await click();
+  await click();
+  await key('ArrowUp');
+  await shot('19-keyboard-after-heading');
+  const has = await keys();
+  say(had.split(',').every(Number) && has === had, `clicks on the heading of the Keyboard menu leave the keys alone (${had} -> ${has})`);
+  await page.mouse.move(again.x + (200 / 320) * again.width, again.y + (41 / 200) * again.height, { steps: 4 });
+  await settle(page, 200);
+  await click();                                                         // the first row, twice: it waits for a key
+  await click();
+  await key('KeyQ');
+  const set = await keys();                                              // (the page's key codes are DOS scan codes: Q is 16)
+  say(set === ['16', ...had.split(',').slice(1)].join(), `a click on the first row still sets its key: Move up becomes Q (${set})`);
+
   say(errors.length === 0, `no page errors${listed(errors)}`);
 } finally { await browser.close(); server.close(); }
 done();

@@ -1155,7 +1155,8 @@ void JE_itemScreen(void)
 						selection = menuChoices[curMenu];
 				}
 
-				if (selection <= menuChoices[curMenu])
+				// Rows are numbered from 2.  A click on the heading above the first row can work out as 1 or 0, which is no row: the lists would read before their tables
+				if (selection >= 2 && selection <= menuChoices[curMenu])
 				{
 					if (curMenu == MENU_UPGRADE_SUB &&
 					    selection == menuChoices[MENU_UPGRADE_SUB])
@@ -2370,7 +2371,7 @@ void JE_doShipSpecs(void)
 
 void JE_drawMainMenuHelpText(void)
 {
-	char tempStr[67];
+	char tempStr[sizeof mainMenuHelp[0]];  // the copies below read this many bytes of an entry: no more than it has
 	JE_byte temp;
 
 	temp = curSel[curMenu] - 2;

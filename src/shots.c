@@ -335,7 +335,8 @@ JE_integer player_shot_create(JE_word portNum, uint bay_i, JE_word PX, JE_word P
 		if (shot_id == MAX_PWEAPON)
 			return MAX_PWEAPON;
 
-		if (shotMultiPos[bay_i] == weapon->max || shotMultiPos[bay_i] > 8)
+		// (a pattern has 8 steps; the counter can be past this weapon's own length when another weapon had the bay before)
+		if (shotMultiPos[bay_i] == weapon->max || shotMultiPos[bay_i] >= 8)
 			shotMultiPos[bay_i] = 1;
 		else
 			shotMultiPos[bay_i]++;

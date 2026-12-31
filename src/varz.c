@@ -618,12 +618,12 @@ void JE_specialComplete(JE_byte playerNum, JE_byte specialType)
 			if (player[0].items.sidekick[LEFT_SIDEKICK] == special[specialType].wpn)
 			{
 				player[0].items.sidekick[RIGHT_SIDEKICK] = special[specialType].wpn;
-				shotMultiPos[RIGHT_SIDEKICK] = 0;
+				shotMultiPos[SHOT_RIGHT_SIDEKICK] = 0;
 			}
 			else
 			{
 				player[0].items.sidekick[LEFT_SIDEKICK] = special[specialType].wpn;
-				shotMultiPos[LEFT_SIDEKICK] = 0;
+				shotMultiPos[SHOT_LEFT_SIDEKICK] = 0;
 			}
 
 			JE_drawOptions();
@@ -636,7 +636,7 @@ void JE_specialComplete(JE_byte playerNum, JE_byte specialType)
 
 			soundQueue[4] = S_POWERUP;
 
-			shotMultiPos[RIGHT_SIDEKICK] = 0;
+			shotMultiPos[SHOT_RIGHT_SIDEKICK] = 0;
 			break;
 	}
 }
